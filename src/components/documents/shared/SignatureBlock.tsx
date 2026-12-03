@@ -66,7 +66,7 @@ const SignatoryColumn: React.FC<SignatoryColumnProps> = ({
           <img
             src="/assets/logo-optimus.png"
             alt="Stempel PT. Optimus Marine Indonesia"
-            className="absolute z-0 w-14 h-14 object-contain opacity-90 -translate-x-4 select-none pointer-events-none"
+            className="absolute z-0 w-14 h-14 object-contain opacity-90 -translate-x-6 select-none pointer-events-none"
           />
         )}
         {showPng && (
@@ -120,9 +120,8 @@ export const SignatureBlock: React.FC<SignatureBlockProps> = ({
 
   return (
     <div
-      className={`grid grid-cols-2 gap-8 print-break-inside-avoid text-center ${
-        compact ? 'pt-3 text-[10px]' : 'pt-5 text-[11px]'
-      }`}
+      className={`grid grid-cols-2 gap-8 print-break-inside-avoid text-center ${compact ? 'pt-3 text-[10px]' : 'pt-5 text-[11px]'
+        }`}
     >
       <SignatoryColumn
         heading={leftCompany}
