@@ -1,9 +1,16 @@
-import type { SurveyProject, TankEntry, TimeLogItem, VesselPreset } from '../../types/survey';
+import type {
+  DocumentTextOverrides,
+  SurveyOperation,
+  SurveyProject,
+  TankEntry,
+  TimeLogItem,
+  VesselPreset
+} from '../../types/survey';
 import { DEFAULT_TANK_TEMPLATE } from '../calculations';
 import { DEFAULT_HYDRO_TEXT } from './defaultHydroData';
 
 export function createDefaultTanks(
-  overrides?: Partial<Record<string, { volume: number; density?: number }>>
+  overrides?: Partial<Record<string, { volume: number; density?: number; sounding?: number }>>
 ): TankEntry[] {
   return DEFAULT_TANK_TEMPLATE.map((t, idx) => {
     const key = `${t.name}_${t.side}`;
@@ -13,12 +20,90 @@ export function createDefaultTanks(
       name: t.name,
       side: t.side,
       category: t.category,
-      sounding: 0,
+      sounding: custom?.sounding ?? 0,
       trimCorr: 0,
       volume: custom ? Number(custom.volume.toFixed(3)) : 0,
       density: custom?.density ?? t.density
     };
   });
+}
+
+export function createDefaultDocumentOverrides(
+  operation: SurveyOperation = 'loading',
+  reportNumber = ''
+): DocumentTextOverrides {
+  const opWord = operation === 'loading' ? 'Loading' : 'Discharging';
+  return {
+    showStamp: true,
+    assignmentLetter: {
+      title: 'SURAT TUGAS',
+      letterNo: reportNumber ? `ST/${reportNumber}` : 'ST/OMI/DS/001',
+      date: new Date().toISOString().slice(0, 10),
+      assignorName: 'OPERATIONAL MANAGER',
+      assignorTitle: 'Operational / Branch Manager',
+      assigneePosition: 'Attending Marine Surveyor',
+      openingText:
+        'Yang bertanda tangan di bawah ini, Manajemen PT. Optimus Marine Indonesia, dengan ini menugaskan kepada petugas surveyor di bawah ini untuk melaksanakan pemeriksaan dan perhitungan Draught Survey serta inspeksi terkait:',
+      assignmentScope:
+        'Melaksanakan Initial Draught Survey, Cargo Hold Inspection, Tank Sounding, pemantauan kegiatan muat/bongkar (Time Sheet), Final Draught Survey, serta penerbitan dokumen resmi (Draft Statement, Certificate of Draft Survey, dan Letter of Protest apabila ditemukan selisih di luar toleransi).',
+      closingText:
+        'Demikian Surat Tugas ini dibuat untuk dilaksanakan dengan penuh tanggung jawab serta melaporkan hasil kegiatan kepada manajemen dan pihak terkait.'
+    },
+    timeLog: {
+      title: 'TIME LOG',
+      remark1: 'During initial and final draught survey, weather and sea condition in calm/smooth state.',
+      remark2: 'All operations monitored and recorded in accordance with standard marine survey procedure.'
+    },
+    tankSounding: {
+      title: 'TANK SOUNDING',
+      holdInspectionTitle: 'CARGO HOLD INSPECTION & REMARKS',
+      holdInspectionNote:
+        'Cargo holds inspected prior to loading: clean, dry, free from residues and odors, hatch covers & coamings in good watertight condition, suitable to receive intended cargo.'
+    },
+    certificate: {
+      title: 'CERTIFICATE OF DRAFT SURVEY',
+      attendingDate: 'NOVEMBER 19 - 22, 2026',
+      introText: `THIS IS TO CERTIFY That The Undersigned Did Carry Out a Draft Survey on The Following Vessel Based on The Tables Provided On Board, The Total Weight of Cargo ${opWord} on The Vessel is Determined and Reported as Follows :`
+    },
+    draftStatement: {
+      title: 'DRAFT STATEMENT',
+      remark1: '1. During reading initial draft survey sea smooth condition ( 0.1 - 0.3 M )',
+      remark2: '2. During reading final draft survey sea smooth condition ( 0.1 - 0.3 M )'
+    },
+    discrepancy: {
+      title: 'LETTER OF PROTEST APPARENTLY DISCREPANCY',
+      compareTarget: 'bl',
+      recipientMode: 'both',
+      stageNoticeMode: 'completion',
+      figureType: operation === 'loading' ? 'SFAL' : 'SFBD',
+      introLine:
+        'We found that the quantity determined by us showed a discrepancy against the B/L quantity. The details were as follows:',
+      closingBody:
+        'Accordingly, you are hereby notified that further investigation is intended to resolve this discrepancy.',
+      acknowledgeNote:
+        'Will you kindly acknowledge receipt on the copy thereof and return it to us. The signature thus obtained are for receipt only and in no way acknowledge responsibility for the discrepancy.',
+      disclaimerFooter:
+        'This report reflects our findings at time and place of inspection/testing only and is hereby given to the best of our knowledge and ability but without prejudice towards any question of rights and/or liability of any party concerned. Our responsibility is limited to the exercise of reasonable care.'
+    }
+  };
+}
+
+export function mergeDocumentOverrides(
+  existing: Partial<DocumentTextOverrides> | undefined,
+  operation: SurveyOperation,
+  reportNumber: string
+): DocumentTextOverrides {
+  const base = createDefaultDocumentOverrides(operation, reportNumber);
+  if (!existing) return base;
+  return {
+    showStamp: existing.showStamp ?? base.showStamp,
+    assignmentLetter: { ...base.assignmentLetter, ...(existing.assignmentLetter ?? {}) },
+    timeLog: { ...base.timeLog, ...(existing.timeLog ?? {}) },
+    tankSounding: { ...base.tankSounding, ...(existing.tankSounding ?? {}) },
+    certificate: { ...base.certificate, ...(existing.certificate ?? {}) },
+    draftStatement: { ...base.draftStatement, ...(existing.draftStatement ?? {}) },
+    discrepancy: { ...base.discrepancy, ...(existing.discrepancy ?? {}) }
+  };
 }
 
 export const VESSEL_PRESETS: VesselPreset[] = [
@@ -31,7 +116,7 @@ export const VESSEL_PRESETS: VesselPreset[] = [
       reportNumber: 'PKS/L/0063 - 1126/PDG',
       cargoKind: 'PALM KERNEL SHELL (PKS) IN BULK',
       applicant: 'PT. ALPHA PACIFIC AGENCY',
-      loadingPort: 'JETTY 103 PORT OF TELUK BAYUR, PADANG',
+      loadingPort: 'JETTY 103 PORT OF TELUK BAYUR, PADANG - INDONESIA',
       destinationPort: 'HIROHATA PORT - JAPAN',
       callSign: 'DYTF',
       flag: 'MANILA',
@@ -89,12 +174,22 @@ export const VESSEL_PRESETS: VesselPreset[] = [
 export const DEFAULT_TIME_LOGS: TimeLogItem[] = [
   { id: 'tl_1', occurrence: 'Vessel Arrived at Pilot station', date: '2026-11-15', time: '16.24' },
   { id: 'tl_2', occurrence: 'Drop Anchor and NOR Tendered', date: '2026-11-15', time: '16.24' },
-  { id: 'tl_3', occurrence: 'All made fast at Jetty 103', date: '2026-11-19', time: '03.24' },
-  { id: 'tl_4', occurrence: 'Surveyor Onboard & Key meeting held', date: '2026-11-19', time: '03.40' },
-  { id: 'tl_5', occurrence: 'Conducting initial draft survey', date: '2026-11-19', time: '04.00 - 10.30' },
-  { id: 'tl_6', occurrence: 'Commenced Loading', date: '2026-11-19', time: '11.00' },
-  { id: 'tl_7', occurrence: 'Completed Loading', date: '2026-11-22', time: '08.55' },
-  { id: 'tl_8', occurrence: 'Final draft survey & calculation completed', date: '2026-11-22', time: '09.20 - 10.10' }
+  { id: 'tl_3', occurrence: 'Free Pratique', date: '2026-11-15', time: '18.05' },
+  { id: 'tl_4', occurrence: 'Pilot on board', date: '2026-11-19', time: '02.42' },
+  { id: 'tl_5', occurrence: 'First line at Jetty 103 port of Teluk Bayur - Padang', date: '2026-11-19', time: '03.12' },
+  { id: 'tl_6', occurrence: 'All made fast at Jetty 103 port of Teluk Bayur - Padang', date: '2026-11-19', time: '03.24' },
+  { id: 'tl_7', occurrence: 'Gang way down', date: '2026-11-19', time: '03.25' },
+  { id: 'tl_8', occurrence: 'Surveyor Onboard', date: '2026-11-19', time: '03.40' },
+  { id: 'tl_9', occurrence: 'Key meeting held', date: '2026-11-19', time: '03.40 - 04.00' },
+  { id: 'tl_10', occurrence: 'Conducting initial draft survey', date: '2026-11-19', time: '04.00' },
+  { id: 'tl_11', occurrence: 'Completed initial draft', date: '2026-11-19', time: '10.30' },
+  { id: 'tl_12', occurrence: 'Cargo holds Inspection', date: '2026-11-19', time: '07.40 - 10.30' },
+  { id: 'tl_13', occurrence: 'Commenced Loading', date: '2026-11-19', time: '11.00' },
+  { id: 'tl_14', occurrence: 'Completed Loading', date: '2026-11-22', time: '08.55' },
+  { id: 'tl_15', occurrence: 'Final draft survey', date: '2026-11-22', time: '09.20' },
+  { id: 'tl_16', occurrence: 'Final draft survey calculation completed & figures ascertained', date: '2026-11-22', time: '10.10' },
+  { id: 'tl_17', occurrence: 'Document on board', date: '2026-11-22', time: '10.30' },
+  { id: 'tl_18', occurrence: 'Vessel sailed', date: '2026-11-22', time: '-' }
 ];
 
 export function createSplendorDemoProject(): SurveyProject {
@@ -127,7 +222,7 @@ export function createSplendorDemoProject(): SurveyProject {
         deductibleMode: 'summary',
         summaryLiquids: { bw: 2190.67, fw: 79, fo: 351.27, do: 87.53, lo: 18.7, others: 0 },
         tanks: createDefaultTanks({
-          'F.P.T_C': { volume: 2190.67, density: 1.0 },
+          'F.P.T_C': { volume: 2190.67, density: 1.0, sounding: 0.03 },
           'F.W.T_P': { volume: 79, density: 1.0 },
           'Fuel Oil (HFO)_C': { volume: 351.27, density: 1.0 },
           'Diesel Oil (MDO)_C': { volume: 87.53, density: 1.0 },
@@ -160,6 +255,7 @@ export function createSplendorDemoProject(): SurveyProject {
       }
     ],
     timeLogs: DEFAULT_TIME_LOGS.map((t) => ({ ...t })),
+    documents: createDefaultDocumentOverrides('loading', preset.vessel.reportNumber),
     updatedAt: new Date().toISOString()
   };
 }
@@ -183,7 +279,7 @@ export function createIrisTriumphExcelProject(): SurveyProject {
         label: 'Initial',
         date: '2026-11-19',
         timeRange: '07.40 - 10.40',
-        weatherRemarks: 'During reading initial draft survey sea calm & good visibility.',
+        weatherRemarks: 'During reading initial draft survey sea smooth condition (0.1 - 0.3 M).',
         dfp: 2.79,
         dfs: 2.79,
         dmp: 4.01,
@@ -194,7 +290,7 @@ export function createIrisTriumphExcelProject(): SurveyProject {
         deductibleMode: 'summary',
         summaryLiquids: { bw: 2190.67, fw: 79, fo: 351.27, do: 87.53, lo: 18.7, others: 0 },
         tanks: createDefaultTanks({
-          'F.P.T_C': { volume: 2190.67, density: 1.0 },
+          'F.P.T_C': { volume: 2190.67, density: 1.0, sounding: 0.03 },
           'F.W.T_P': { volume: 79, density: 1.0 },
           'Fuel Oil (HFO)_C': { volume: 351.27, density: 1.0 },
           'Diesel Oil (MDO)_C': { volume: 87.53, density: 1.0 },
@@ -207,7 +303,7 @@ export function createIrisTriumphExcelProject(): SurveyProject {
         label: 'Final',
         date: '2026-11-22',
         timeRange: '14.50 - 15.50',
-        weatherRemarks: 'During reading final draft survey sea calm & good visibility.',
+        weatherRemarks: 'During reading final draft survey sea smooth condition (0.1 - 0.3 M).',
         dfp: 5.78,
         dfs: 5.84,
         dmp: 6.23,
@@ -218,7 +314,7 @@ export function createIrisTriumphExcelProject(): SurveyProject {
         deductibleMode: 'summary',
         summaryLiquids: { bw: 1983.678, fw: 67.56, fo: 349.45, do: 86.88, lo: 18.7, others: 0 },
         tanks: createDefaultTanks({
-          'F.P.T_C': { volume: 1983.678, density: 1.0 },
+          'F.P.T_C': { volume: 1983.678, density: 1.0, sounding: 0 },
           'F.W.T_P': { volume: 67.56, density: 1.0 },
           'Fuel Oil (HFO)_C': { volume: 349.45, density: 1.0 },
           'Diesel Oil (MDO)_C': { volume: 86.88, density: 1.0 },
@@ -227,6 +323,7 @@ export function createIrisTriumphExcelProject(): SurveyProject {
       }
     ],
     timeLogs: DEFAULT_TIME_LOGS.map((t) => ({ ...t })),
+    documents: createDefaultDocumentOverrides('loading', preset.vessel.reportNumber),
     updatedAt: new Date().toISOString()
   };
 }
@@ -247,8 +344,8 @@ export function createBlankProject(vesselName: string, keepFrom?: SurveyProject)
         owners: '',
         masterName: '',
         chiefOfficerName: '',
-        surveyorName: '',
-        surveyCompany: '',
+        surveyorName: 'M. BURHANUDIN',
+        surveyCompany: 'PT. OPTIMUS MARINE INDONESIA',
         lightShip: 0,
         lpp: 0,
         lbm: 0,
@@ -279,9 +376,11 @@ export function createBlankProject(vesselName: string, keepFrom?: SurveyProject)
     tanks: createDefaultTanks()
   });
 
+  const op = keepFrom?.operation ?? 'loading';
+
   return {
     id: `proj_${Date.now()}`,
-    operation: keepFrom?.operation ?? 'loading',
+    operation: op,
     targetQty: '',
     shoreScaleQty: '',
     tolerancePercent: keepFrom?.tolerancePercent ?? 0.3,
@@ -293,7 +392,8 @@ export function createBlankProject(vesselName: string, keepFrom?: SurveyProject)
       makeBlankStage('stage_initial', 'initial', 'Initial'),
       makeBlankStage('stage_final', 'final', 'Final')
     ],
-    timeLogs: [],
+    timeLogs: DEFAULT_TIME_LOGS.map((t) => ({ ...t, date: new Date().toISOString().slice(0, 10), time: '' })),
+    documents: createDefaultDocumentOverrides(op, emptyVessel.reportNumber),
     updatedAt: new Date().toISOString()
   };
 }

@@ -33,20 +33,41 @@
   scrollbar-width: none;
 }
 
+/* A4 Paper Surface */
+.a4-paper {
+  width: 210mm;
+  min-height: 297mm;
+  background: #ffffff;
+  color: #0f172a;
+  box-sizing: border-box;
+  padding: 9mm 11mm;
+}
+
 @media print {
   @page {
     size: A4 portrait;
-    margin: 12mm;
+    margin: 6mm;
   }
 
+  * {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  html,
   body {
     background: #ffffff !important;
     color: #000000 !important;
-    font-size: 11px !important;
+    margin: 0 !important;
+    padding: 0 !important;
   }
 
   .no-print {
     display: none !important;
+  }
+
+  .print-only-block {
+    display: block !important;
   }
 
   .print-container {
@@ -57,6 +78,26 @@
     margin: 0 !important;
     box-shadow: none !important;
     border: none !important;
+  }
+
+  .a4-paper {
+    width: 100% !important;
+    min-height: 283mm !important;
+    padding: 4mm 6mm !important;
+    margin: 0 !important;
+    box-shadow: none !important;
+    border: none !important;
+    transform: none !important;
+  }
+
+  .a4-page-break {
+    break-after: page;
+    page-break-after: always;
+  }
+
+  .a4-page-break:last-child {
+    break-after: auto;
+    page-break-after: auto;
   }
 
   .print-break-inside-avoid {

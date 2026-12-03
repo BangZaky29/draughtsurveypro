@@ -159,6 +159,52 @@ export interface TimeLogItem {
   time: string;
 }
 
+export interface DocumentTextOverrides {
+  showStamp: boolean;
+  assignmentLetter: {
+    title: string;
+    letterNo: string;
+    date: string;
+    assignorName: string;
+    assignorTitle: string;
+    assigneePosition: string;
+    openingText: string;
+    assignmentScope: string;
+    closingText: string;
+  };
+  timeLog: {
+    title: string;
+    remark1: string;
+    remark2: string;
+  };
+  tankSounding: {
+    title: string;
+    holdInspectionTitle: string;
+    holdInspectionNote: string;
+  };
+  certificate: {
+    title: string;
+    attendingDate: string;
+    introText: string;
+  };
+  draftStatement: {
+    title: string;
+    remark1: string;
+    remark2: string;
+  };
+  discrepancy: {
+    title: string;
+    compareTarget: 'bl' | 'shore';
+    recipientMode: 'master' | 'terminal' | 'both';
+    stageNoticeMode: 'completion' | 'prior';
+    figureType: 'SFAL' | 'SFBD' | 'Outturn';
+    introLine: string;
+    closingBody: string;
+    acknowledgeNote: string;
+    disclaimerFooter: string;
+  };
+}
+
 export interface SurveyProject {
   id: string;
   operation: SurveyOperation;
@@ -171,6 +217,7 @@ export interface SurveyProject {
   hydroRaw: string;
   stages: StageInput[];
   timeLogs: TimeLogItem[];
+  documents?: DocumentTextOverrides;
   updatedAt: string;
 }
 

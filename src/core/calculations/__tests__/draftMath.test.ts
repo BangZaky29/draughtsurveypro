@@ -1,14 +1,20 @@
 import { describe, expect, it } from 'vitest';
 import {
+  aggregateTanksByCategory,
   calculateStageResult,
   computeCargoQuantity,
   computeConstant,
   detectHydroAnomalies,
   evaluateDiscrepancy,
   interpolateHydro,
-  parseHydroTable
+  parseHydroTable,
+  sumLiquids
 } from '../index';
-import { createIrisTriumphExcelProject, createSplendorDemoProject } from '../../presets/demoVessels';
+import {
+  createIrisTriumphExcelProject,
+  createSplendorDemoProject,
+  mergeDocumentOverrides
+} from '../../presets/demoVessels';
 
 describe('Draught Survey Calculation Engine', () => {
   it('parses DEFAULT_HYDRO_TEXT with 801 rows and no anomalies after fix', () => {
@@ -53,7 +59,6 @@ describe('Draught Survey Calculation Engine', () => {
       project.roundDecimals
     );
 
-    // Initial check against Excel Input Initial sheet
     expect(initRes.effectiveLbm).toBeCloseTo(111.2, 3);
     expect(initRes.dF).toBeCloseTo(2.744, 3);
     expect(initRes.dA).toBeCloseTo(5.377, 3);
@@ -68,11 +73,9 @@ describe('Draught Survey Calculation Engine', () => {
     expect(initRes.totalLiquids).toBeCloseTo(2727.17, 3);
     expect(initRes.netDispl).toBeCloseTo(4523.078, 3);
 
-    // Constant check
     const constant = computeConstant(initRes.netDispl, project.vessel.lightShip, 'statement', 3);
     expect(constant).toBeCloseTo(178.578, 3);
 
-    // Final check against Excel Input Final sheet
     expect(finalRes.dF).toBeCloseTo(5.79, 3);
     expect(finalRes.dA).toBeCloseTo(6.955, 3);
     expect(finalRes.trueTrim).toBeCloseTo(1.165, 3);
@@ -86,22 +89,45 @@ describe('Draught Survey Calculation Engine', () => {
     expect(finalRes.totalLiquids).toBeCloseTo(2506.268, 3);
     expect(finalRes.netDispl).toBeCloseTo(9369.627, 3);
 
-    // Cargo loaded check (Draft Statement!M47 = 4846.549)
     const cargo = computeCargoQuantity(initRes.netDispl, finalRes.netDispl, 'loading', 'statement', 3);
     expect(cargo).toBeCloseTo(4846.549, 3);
   });
 
-  it('applies trim-proportional midship mark correction (dam)', () => {
+  it('matches MV. SPLENDOR TAICHUNG V-1 demo dataset & tank sounding aggregation', () => {
     const project = createSplendorDemoProject();
-    project.vessel.dam = 0.5;
     const rows = parseHydroTable(project.hydroRaw);
-    const res = calculateStageResult(project.stages[0], project.vessel, rows, 'statement', 3);
-    // corrMid = -(0.5 * 2.45) / 111.2 = -0.011 m
-    expect(res.corrMid).toBeCloseTo(-0.011, 3);
-    expect(res.dmCorr).toBeCloseTo(4.01 - 0.011, 3);
+
+    const initRes = calculateStageResult(project.stages[0], project.vessel, rows, 'statement', 3);
+    const finalRes = calculateStageResult(project.stages[1], project.vessel, rows, 'statement', 3);
+
+    expect(initRes.netDispl).toBeCloseTo(4523.078, 3);
+    expect(finalRes.qMean).toBeCloseTo(9.006, 3);
+    expect(finalRes.netDispl).toBeCloseTo(15123.078, 3);
+
+    const cargo = computeCargoQuantity(initRes.netDispl, finalRes.netDispl, 'loading', 'statement', 3);
+    expect(cargo).toBeCloseTo(10600.0, 3);
+
+    const initTankSum = sumLiquids(aggregateTanksByCategory(project.stages[0].tanks));
+    const finTankSum = sumLiquids(aggregateTanksByCategory(project.stages[1].tanks));
+    expect(initTankSum).toBeCloseTo(2727.17, 3);
+    expect(finTankSum).toBeCloseTo(2542.329, 3);
   });
 
-  it('evaluates loading vs discharging and discrepancy tolerance', () => {
+  it('applies trim-proportional midship mark correction (dam) and negative distFp', () => {
+    const project = createSplendorDemoProject();
+    project.vessel.dam = 0.5;
+    project.vessel.distFp = -1.0;
+    const rows = parseHydroTable(project.hydroRaw);
+    const res = calculateStageResult(project.stages[0], project.vessel, rows, 'statement', 3);
+    // effectiveLbm = 119.5 - (-1.0 + 6.2) = 114.3
+    expect(res.effectiveLbm).toBeCloseTo(114.3, 3);
+    // corrFp = -(-1.0 * 2.45) / 114.3 = +0.021
+    expect(res.corrFp).toBeCloseTo(0.021, 3);
+    // corrMid = -(0.5 * 2.45) / 114.3 = -0.011
+    expect(res.corrMid).toBeCloseTo(-0.011, 3);
+  });
+
+  it('evaluates loading vs discharging, discrepancy tolerance, and document migration', () => {
     const loadingCargo = computeCargoQuantity(4000, 12600.002, 'loading', 'statement', 3);
     expect(loadingCargo).toBe(8600.002);
 
@@ -115,6 +141,10 @@ describe('Draught Survey Calculation Engine', () => {
     const badDisc = evaluateDiscrepancy(8550, 8600, 0.3, 'statement', 3);
     expect(badDisc.withinTolerance).toBe(false);
     expect(badDisc.status).toBe('exceeded');
+
+    const migrated = mergeDocumentOverrides(undefined, 'loading', 'REF-01');
+    expect(migrated.showStamp).toBe(true);
+    expect(migrated.assignmentLetter.letterNo).toBe('ST/REF-01');
   });
 
   it('flags outOfRange when draft is outside hydrostatic table', () => {

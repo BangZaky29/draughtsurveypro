@@ -10,13 +10,16 @@ import {
 } from '../core/calculations';
 import {
   createBlankProject,
+  createDefaultDocumentOverrides,
   createDefaultTanks,
   createIrisTriumphExcelProject,
   createSplendorDemoProject,
+  mergeDocumentOverrides,
   VESSEL_PRESETS
 } from '../core/presets/demoVessels';
 import type {
   DiscrepancyResult,
+  DocumentTextOverrides,
   HydroAnomaly,
   HydroRow,
   StageInput,
@@ -83,9 +86,22 @@ interface SurveyContextValue {
   loadFromHistory: (id: string) => void;
   deleteFromHistory: (id: string) => void;
   importProjectJson: (jsonText: string) => boolean;
+  updateDocumentSection: <K extends Exclude<keyof DocumentTextOverrides, 'showStamp'>>(
+    section: K,
+    patch: Partial<DocumentTextOverrides[K]>
+  ) => void;
+  setShowStamp: (show: boolean) => void;
+  resetDocumentSection: (section: Exclude<keyof DocumentTextOverrides, 'showStamp'>) => void;
 }
 
 const SurveyContext = createContext<SurveyContextValue | null>(null);
+
+function normalizeProject(proj: SurveyProject): SurveyProject {
+  return {
+    ...proj,
+    documents: mergeDocumentOverrides(proj.documents, proj.operation, proj.vessel.reportNumber)
+  };
+}
 
 function loadInitialProject(): SurveyProject {
   try {
@@ -93,7 +109,7 @@ function loadInitialProject(): SurveyProject {
     if (raw) {
       const parsed = JSON.parse(raw) as SurveyProject;
       if (parsed && parsed.vessel && Array.isArray(parsed.stages) && parsed.stages.length >= 2) {
-        return parsed;
+        return normalizeProject(parsed);
       }
     }
   } catch {
@@ -408,7 +424,7 @@ export const SurveyProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     (id: string) => {
       const found = history.find((item) => item.id === id);
       if (!found) return;
-      const cloned = JSON.parse(JSON.stringify(found.project)) as SurveyProject;
+      const cloned = normalizeProject(JSON.parse(JSON.stringify(found.project)) as SurveyProject);
       setProject(cloned);
       setActiveStageId(cloned.stages[0]?.id ?? 'stage_initial');
       setActiveTab('survey');
@@ -485,15 +501,78 @@ export const SurveyProvider: React.FC<{ children: React.ReactNode }> = ({ childr
           showToast('Format file JSON tidak valid.', 'danger');
           return false;
         }
-        setProject(parsed);
-        setActiveStageId(parsed.stages[0].id);
+        const normalized = normalizeProject(parsed);
+        setProject(normalized);
+        setActiveStageId(normalized.stages[0].id);
         setActiveTab('survey');
-        showToast(`Berhasil impor data "${parsed.vessel.vesselName || 'Vessel'}".`, 'success');
+        showToast(`Berhasil impor data "${normalized.vessel.vesselName || 'Vessel'}".`, 'success');
         return true;
       } catch {
         showToast('Gagal membaca file JSON.', 'danger');
         return false;
       }
+    },
+    [showToast]
+  );
+
+  const updateDocumentSection = useCallback(
+    <K extends Exclude<keyof DocumentTextOverrides, 'showStamp'>>(
+      section: K,
+      patch: Partial<DocumentTextOverrides[K]>
+    ) => {
+      setProject((prev) => {
+        const currentDocs = mergeDocumentOverrides(
+          prev.documents,
+          prev.operation,
+          prev.vessel.reportNumber
+        );
+        return {
+          ...prev,
+          documents: {
+            ...currentDocs,
+            [section]: { ...currentDocs[section], ...patch }
+          },
+          updatedAt: new Date().toISOString()
+        };
+      });
+    },
+    []
+  );
+
+  const setShowStamp = useCallback((show: boolean) => {
+    setProject((prev) => {
+      const currentDocs = mergeDocumentOverrides(
+        prev.documents,
+        prev.operation,
+        prev.vessel.reportNumber
+      );
+      return {
+        ...prev,
+        documents: { ...currentDocs, showStamp: show },
+        updatedAt: new Date().toISOString()
+      };
+    });
+  }, []);
+
+  const resetDocumentSection = useCallback(
+    (section: Exclude<keyof DocumentTextOverrides, 'showStamp'>) => {
+      setProject((prev) => {
+        const currentDocs = mergeDocumentOverrides(
+          prev.documents,
+          prev.operation,
+          prev.vessel.reportNumber
+        );
+        const defaults = createDefaultDocumentOverrides(prev.operation, prev.vessel.reportNumber);
+        return {
+          ...prev,
+          documents: {
+            ...currentDocs,
+            [section]: defaults[section]
+          },
+          updatedAt: new Date().toISOString()
+        };
+      });
+      showToast('Teks dokumen dikembalikan ke template standar.', 'info');
     },
     [showToast]
   );
@@ -535,7 +614,10 @@ export const SurveyProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     saveCurrentToHistory,
     loadFromHistory,
     deleteFromHistory,
-    importProjectJson
+    importProjectJson,
+    updateDocumentSection,
+    setShowStamp,
+    resetDocumentSection
   };
 
   return <SurveyContext.Provider value={value}>{children}</SurveyContext.Provider>;
