@@ -145,6 +145,31 @@ describe('Draught Survey Calculation Engine', () => {
     const migrated = mergeDocumentOverrides(undefined, 'loading', 'REF-01');
     expect(migrated.showStamp).toBe(true);
     expect(migrated.assignmentLetter.letterNo).toBe('ST/REF-01');
+    expect(migrated.assignmentLetter.title).toBe('LETTER OF ASSIGNMENT');
+    expect(migrated.assignmentLetter.assignorName).toBe('M. BURHANUDIN');
+    expect(migrated.timeLog.surveyorName).toBe('M. BURHANUDIN');
+    expect(migrated.draftStatement.chiefOfficerName).toBe('ZARRAGA FRANCISCO SUMAGUE');
+
+    const upgradedOld = mergeDocumentOverrides(
+      {
+        assignmentLetter: {
+          title: 'SURAT TUGAS',
+          letterNo: 'ST/OLD',
+          date: '2026-12-01',
+          assignorName: 'OPERATIONAL MANAGER',
+          assignorTitle: 'Operational / Branch Manager',
+          assigneeName: 'M. BURHANUDIN',
+          assigneePosition: 'Attending Marine Surveyor',
+          openingText: 'old',
+          assignmentScope: 'old',
+          closingText: 'old'
+        }
+      },
+      'loading',
+      'REF-01'
+    );
+    expect(upgradedOld.assignmentLetter.assignorName).toBe('M. BURHANUDIN');
+    expect(upgradedOld.assignmentLetter.title).toBe('LETTER OF ASSIGNMENT');
   });
 
   it('flags outOfRange when draft is outside hydrostatic table', () => {

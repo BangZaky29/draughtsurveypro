@@ -10,6 +10,7 @@ import {
   FileSpreadsheet,
   Layers,
   MessageSquare,
+  PenTool,
   Printer,
   RotateCcw,
   ShieldCheck,
@@ -20,6 +21,7 @@ import { createDefaultDocumentOverrides } from '../core/presets/demoVessels';
 import { useSurvey } from '../store/useSurveyStore';
 import { SectionCard } from '../components/common/SectionCard';
 import { StatusBadge } from '../components/common/StatusBadge';
+import { BurhanudinSignatureModal } from '../components/documents/shared/BurhanudinSignatureModal';
 import { AssignmentLetterDoc } from '../components/documents/sheets/AssignmentLetterDoc';
 import { CertificateDoc } from '../components/documents/sheets/CertificateDoc';
 import { DiscrepancyLopDoc } from '../components/documents/sheets/DiscrepancyLopDoc';
@@ -129,6 +131,7 @@ export const DocumentsPage: React.FC = () => {
   const [docTab, setDocTab] = useState<DocTab>('statement');
   const [waMode, setWaMode] = useState<WhatsAppFormatMode>('detailed');
   const [batchModalOpen, setBatchModalOpen] = useState(false);
+  const [signatureModalOpen, setSignatureModalOpen] = useState(false);
   const [batchPrintActive, setBatchPrintActive] = useState(false);
   const [selectedForBatch, setSelectedForBatch] = useState<Record<PrintableDocKey, boolean>>({
     assignment: true,
@@ -263,7 +266,22 @@ export const DocumentsPage: React.FC = () => {
               }`}
             >
               <ShieldCheck className="w-3.5 h-3.5" />
-              <span>Stempel TTD: {docs.showStamp ? 'Aktif' : 'Nonaktif'}</span>
+              <span>Stempel: {docs.showStamp ? 'Aktif' : 'Nonaktif'}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setSignatureModalOpen(true)}
+              className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-xs font-bold transition ${
+                docs.burhanudinSignaturePng
+                  ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                  : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50'
+              }`}
+            >
+              <PenTool className="w-3.5 h-3.5" />
+              <span>
+                TTD M. Burhanudin{docs.burhanudinSignaturePng ? ' ✓' : ''}
+              </span>
             </button>
 
             {activeMeta?.resetKey && (
@@ -477,6 +495,11 @@ export const DocumentsPage: React.FC = () => {
           </div>
         </div>
       )}
+
+      <BurhanudinSignatureModal
+        open={signatureModalOpen}
+        onClose={() => setSignatureModalOpen(false)}
+      />
     </div>
   );
 };

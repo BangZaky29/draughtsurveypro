@@ -322,15 +322,16 @@ export const TankSoundingDoc: React.FC = () => {
         {/* Signatures */}
         <SignatureBlock
           leftCompany={project.vessel.surveyCompany || 'PT. OPTIMUS MARINE INDONESIA'}
-          leftName={project.vessel.surveyorName}
+          leftName={ts.surveyorName}
           leftRole="Attending Surveyor"
-          onLeftNameChange={(v) => updateVessel({ surveyorName: v })}
+          onLeftNameChange={(v) => setTs({ surveyorName: v })}
           leftStamped
           rightHeading="VESSEL REPRESENTATIVE"
-          rightName={project.vessel.chiefOfficerName}
+          rightName={ts.chiefOfficerName}
           rightRole="Chief Officer"
-          onRightNameChange={(v) => updateVessel({ chiefOfficerName: v })}
+          onRightNameChange={(v) => setTs({ chiefOfficerName: v })}
           showStamp={docs.showStamp}
+          burhanudinSignaturePng={docs.burhanudinSignaturePng}
           compact
         />
       </div>

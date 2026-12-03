@@ -40,6 +40,7 @@ export interface ToastMessage {
 
 const STORAGE_PROJECT_KEY = 'draughtSurvey_project_v4';
 const STORAGE_HISTORY_KEY = 'draughtSurvey_history_v4';
+const STORAGE_SIGNATURE_KEY = 'draughtSurvey_burhanSignature_v1';
 
 interface SurveyContextValue {
   project: SurveyProject;
@@ -86,20 +87,43 @@ interface SurveyContextValue {
   loadFromHistory: (id: string) => void;
   deleteFromHistory: (id: string) => void;
   importProjectJson: (jsonText: string) => boolean;
-  updateDocumentSection: <K extends Exclude<keyof DocumentTextOverrides, 'showStamp'>>(
+  updateDocumentSection: <
+    K extends Exclude<keyof DocumentTextOverrides, 'showStamp' | 'burhanudinSignaturePng'>
+  >(
     section: K,
     patch: Partial<DocumentTextOverrides[K]>
   ) => void;
   setShowStamp: (show: boolean) => void;
-  resetDocumentSection: (section: Exclude<keyof DocumentTextOverrides, 'showStamp'>) => void;
+  setBurhanudinSignaturePng: (pngDataUrl: string | undefined) => void;
+  resetDocumentSection: (
+    section: Exclude<keyof DocumentTextOverrides, 'showStamp' | 'burhanudinSignaturePng'>
+  ) => void;
 }
 
 const SurveyContext = createContext<SurveyContextValue | null>(null);
 
+function loadSavedBurhanSignature(): string | undefined {
+  try {
+    return localStorage.getItem(STORAGE_SIGNATURE_KEY) || undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 function normalizeProject(proj: SurveyProject): SurveyProject {
+  const mergedDocs = mergeDocumentOverrides(
+    proj.documents,
+    proj.operation,
+    proj.vessel.reportNumber,
+    proj.vessel.surveyorName || 'M. BURHANUDIN',
+    proj.vessel.chiefOfficerName || 'ZARRAGA FRANCISCO SUMAGUE'
+  );
+  if (!mergedDocs.burhanudinSignaturePng) {
+    mergedDocs.burhanudinSignaturePng = loadSavedBurhanSignature();
+  }
   return {
     ...proj,
-    documents: mergeDocumentOverrides(proj.documents, proj.operation, proj.vessel.reportNumber)
+    documents: mergedDocs
   };
 }
 
@@ -115,7 +139,7 @@ function loadInitialProject(): SurveyProject {
   } catch {
     // ignore corrupted storage
   }
-  return createIrisTriumphExcelProject();
+  return normalizeProject(createIrisTriumphExcelProject());
 }
 
 function loadHistory(): SurveyHistoryItem[] {
@@ -443,8 +467,9 @@ export const SurveyProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
   const loadDemoPreset = useCallback(
     (presetId: 'splendor-taichung' | 'iris-triumph') => {
-      const next =
-        presetId === 'iris-triumph' ? createIrisTriumphExcelProject() : createSplendorDemoProject();
+      const next = normalizeProject(
+        presetId === 'iris-triumph' ? createIrisTriumphExcelProject() : createSplendorDemoProject()
+      );
       setProject(next);
       setActiveStageId(next.stages[0]?.id ?? 'stage_initial');
       showToast(`Dataset contoh "${next.vessel.vesselName}" dimuat.`, 'success');
@@ -456,12 +481,20 @@ export const SurveyProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     (presetId: string) => {
       const preset = VESSEL_PRESETS.find((p) => p.id === presetId);
       if (!preset) return;
-      setProject((prev) => ({
-        ...prev,
-        vessel: { ...preset.vessel },
-        hydroRaw: preset.hydroRaw,
-        updatedAt: new Date().toISOString()
-      }));
+      setProject((prev) =>
+        normalizeProject({
+          ...prev,
+          vessel: { ...preset.vessel },
+          hydroRaw: preset.hydroRaw,
+          documents: createDefaultDocumentOverrides(
+            prev.operation,
+            preset.vessel.reportNumber,
+            preset.vessel.surveyorName,
+            preset.vessel.chiefOfficerName
+          ),
+          updatedAt: new Date().toISOString()
+        })
+      );
       showToast(`Profil & tabel "${preset.name}" diterapkan.`, 'success');
     },
     [showToast]
@@ -477,7 +510,7 @@ export const SurveyProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       if (project.vessel.vesselName.trim()) {
         saveCurrentToHistory(false);
       }
-      const blank = createBlankProject(trimmed, keepHydro ? project : undefined);
+      const blank = normalizeProject(createBlankProject(trimmed, keepHydro ? project : undefined));
       setProject(blank);
       setActiveStageId(blank.stages[0].id);
       setActiveTab('vessel');
@@ -487,7 +520,7 @@ export const SurveyProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   );
 
   const resetProject = useCallback(() => {
-    const blank = createBlankProject('');
+    const blank = normalizeProject(createBlankProject(''));
     setProject(blank);
     setActiveStageId(blank.stages[0].id);
     showToast('Seluruh input survei dikosongkan.', 'info');
@@ -516,7 +549,7 @@ export const SurveyProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   );
 
   const updateDocumentSection = useCallback(
-    <K extends Exclude<keyof DocumentTextOverrides, 'showStamp'>>(
+    <K extends Exclude<keyof DocumentTextOverrides, 'showStamp' | 'burhanudinSignaturePng'>>(
       section: K,
       patch: Partial<DocumentTextOverrides[K]>
     ) => {
@@ -524,7 +557,9 @@ export const SurveyProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         const currentDocs = mergeDocumentOverrides(
           prev.documents,
           prev.operation,
-          prev.vessel.reportNumber
+          prev.vessel.reportNumber,
+          prev.vessel.surveyorName,
+          prev.vessel.chiefOfficerName
         );
         return {
           ...prev,
@@ -544,7 +579,9 @@ export const SurveyProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       const currentDocs = mergeDocumentOverrides(
         prev.documents,
         prev.operation,
-        prev.vessel.reportNumber
+        prev.vessel.reportNumber,
+        prev.vessel.surveyorName,
+        prev.vessel.chiefOfficerName
       );
       return {
         ...prev,
@@ -554,15 +591,57 @@ export const SurveyProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     });
   }, []);
 
-  const resetDocumentSection = useCallback(
-    (section: Exclude<keyof DocumentTextOverrides, 'showStamp'>) => {
+  const setBurhanudinSignaturePng = useCallback(
+    (pngDataUrl: string | undefined) => {
+      try {
+        if (pngDataUrl) {
+          localStorage.setItem(STORAGE_SIGNATURE_KEY, pngDataUrl);
+        } else {
+          localStorage.removeItem(STORAGE_SIGNATURE_KEY);
+        }
+      } catch {
+        // ignore storage quota errors
+      }
       setProject((prev) => {
         const currentDocs = mergeDocumentOverrides(
           prev.documents,
           prev.operation,
-          prev.vessel.reportNumber
+          prev.vessel.reportNumber,
+          prev.vessel.surveyorName,
+          prev.vessel.chiefOfficerName
         );
-        const defaults = createDefaultDocumentOverrides(prev.operation, prev.vessel.reportNumber);
+        return {
+          ...prev,
+          documents: { ...currentDocs, burhanudinSignaturePng: pngDataUrl },
+          updatedAt: new Date().toISOString()
+        };
+      });
+      showToast(
+        pngDataUrl
+          ? 'Tanda tangan PNG M. BURHANUDIN tersimpan.'
+          : 'Tanda tangan M. BURHANUDIN dihapus.',
+        pngDataUrl ? 'success' : 'info'
+      );
+    },
+    [showToast]
+  );
+
+  const resetDocumentSection = useCallback(
+    (section: Exclude<keyof DocumentTextOverrides, 'showStamp' | 'burhanudinSignaturePng'>) => {
+      setProject((prev) => {
+        const currentDocs = mergeDocumentOverrides(
+          prev.documents,
+          prev.operation,
+          prev.vessel.reportNumber,
+          prev.vessel.surveyorName,
+          prev.vessel.chiefOfficerName
+        );
+        const defaults = createDefaultDocumentOverrides(
+          prev.operation,
+          prev.vessel.reportNumber,
+          prev.vessel.surveyorName,
+          prev.vessel.chiefOfficerName
+        );
         return {
           ...prev,
           documents: {
@@ -617,6 +696,7 @@ export const SurveyProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     importProjectJson,
     updateDocumentSection,
     setShowStamp,
+    setBurhanudinSignaturePng,
     resetDocumentSection
   };
 

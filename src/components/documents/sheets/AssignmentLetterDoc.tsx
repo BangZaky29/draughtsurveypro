@@ -10,7 +10,13 @@ import { SignatureBlock } from '../shared/SignatureBlock';
 export const AssignmentLetterDoc: React.FC = () => {
   const { project, updateVessel, updateDocumentSection } = useSurvey();
   const docs =
-    project.documents ?? createDefaultDocumentOverrides(project.operation, project.vessel.reportNumber);
+    project.documents ??
+    createDefaultDocumentOverrides(
+      project.operation,
+      project.vessel.reportNumber,
+      project.vessel.surveyorName,
+      project.vessel.chiefOfficerName
+    );
   const st = docs.assignmentLetter;
   const dec = project.roundDecimals;
 
@@ -30,7 +36,7 @@ export const AssignmentLetterDoc: React.FC = () => {
             className="text-base font-extrabold tracking-widest uppercase w-full"
           />
           <div className="flex items-center justify-center gap-1 text-xs font-mono-num mt-0.5">
-            <span>No :</span>
+            <span>Ref. No :</span>
             <InlineText
               value={st.letterNo}
               onChange={(v) => setField({ letterNo: v })}
@@ -50,17 +56,17 @@ export const AssignmentLetterDoc: React.FC = () => {
 
         {/* Assigned Surveyor Box */}
         <div className="border border-slate-300 rounded px-3.5 py-2.5 bg-slate-50/60 space-y-1">
-          <div className="grid grid-cols-[145px_10px_1fr] items-center">
-            <span className="font-semibold">Nama Petugas</span>
+          <div className="grid grid-cols-[155px_10px_1fr] items-center">
+            <span className="font-semibold">Assigned Officer</span>
             <span>:</span>
             <InlineText
-              value={project.vessel.surveyorName}
-              onChange={(v) => updateVessel({ surveyorName: v })}
+              value={st.assigneeName}
+              onChange={(v) => setField({ assigneeName: v })}
               className="font-extrabold uppercase w-full"
             />
           </div>
-          <div className="grid grid-cols-[145px_10px_1fr] items-center">
-            <span className="font-semibold">Jabatan</span>
+          <div className="grid grid-cols-[155px_10px_1fr] items-center">
+            <span className="font-semibold">Position / Title</span>
             <span>:</span>
             <InlineText
               value={st.assigneePosition}
@@ -68,8 +74,8 @@ export const AssignmentLetterDoc: React.FC = () => {
               className="font-semibold w-full"
             />
           </div>
-          <div className="grid grid-cols-[145px_10px_1fr] items-center">
-            <span className="font-semibold">Instansi / Perusahaan</span>
+          <div className="grid grid-cols-[155px_10px_1fr] items-center">
+            <span className="font-semibold">Company / Organization</span>
             <span>:</span>
             <InlineText
               value={project.vessel.surveyCompany}
@@ -82,7 +88,7 @@ export const AssignmentLetterDoc: React.FC = () => {
         {/* Assignment Vessel Details */}
         <div className="space-y-1">
           <div className="font-bold uppercase text-[11px] text-slate-800">
-            Detail Penugasan &amp; Objek Survei :
+            Assignment &amp; Vessel Particulars :
           </div>
           <div className="border border-slate-300 rounded px-3.5 py-2.5 space-y-1">
             <RowField
@@ -92,33 +98,33 @@ export const AssignmentLetterDoc: React.FC = () => {
               mono
             />
             <RowField
-              label="Nama Kapal (Vessel)"
+              label="Name of Vessel"
               value={project.vessel.vesselName}
               onChange={(v) => updateVessel({ vesselName: v })}
               bold
             />
             <RowField
-              label="Jenis Muatan (Cargo)"
+              label="Description of Cargo"
               value={project.vessel.cargoKind}
               onChange={(v) => updateVessel({ cargoKind: v })}
             />
             <RowField
-              label="Applicant / Pemohon"
+              label="Applicant / Principal"
               value={project.vessel.applicant}
               onChange={(v) => updateVessel({ applicant: v })}
             />
             <RowField
-              label="Pelabuhan Muat / Lokasi"
+              label={project.operation === 'loading' ? 'Port of Loading' : 'Port of Discharge'}
               value={project.vessel.loadingPort}
               onChange={(v) => updateVessel({ loadingPort: v })}
             />
             <RowField
-              label="Pelabuhan Tujuan"
+              label="Port of Destination"
               value={project.vessel.destinationPort}
               onChange={(v) => updateVessel({ destinationPort: v })}
             />
-            <div className="grid grid-cols-[145px_10px_1fr] items-center">
-              <span className="font-semibold">Kegiatan / Estimasi B/L</span>
+            <div className="grid grid-cols-[155px_10px_1fr] items-center">
+              <span className="font-semibold">Operation / B/L Qty</span>
               <span>:</span>
               <span className="font-mono-num font-bold">
                 {project.operation === 'loading' ? 'LOADING' : 'DISCHARGING'}
@@ -128,7 +134,7 @@ export const AssignmentLetterDoc: React.FC = () => {
               </span>
             </div>
             <RowField
-              label="Tanggal Penugasan"
+              label="Assignment Date"
               value={st.date}
               onChange={(v) => setField({ date: v })}
               mono
@@ -138,7 +144,7 @@ export const AssignmentLetterDoc: React.FC = () => {
 
         {/* Scope & Closing */}
         <div className="space-y-2">
-          <div className="font-bold text-[11px]">Lingkup Tugas :</div>
+          <div className="font-bold text-[11px]">Scope of Work :</div>
           <InlineTextarea
             value={st.assignmentScope}
             onChange={(v) => setField({ assignmentScope: v })}
@@ -153,10 +159,10 @@ export const AssignmentLetterDoc: React.FC = () => {
           />
         </div>
 
-        {/* Signatures: Left = Operational Manager, Right = Field Surveyor (Stamped) */}
+        {/* Signatures: Left = M. Burhanudin (Stamped + PNG), Right = Assigned Surveyor */}
         <div className="pt-2">
           <div className="text-right text-[11px] mb-1">
-            Dikeluarkan pada tanggal:{' '}
+            Issued on Date:{' '}
             <InlineText
               value={st.date}
               onChange={(v) => setField({ date: v })}
@@ -170,14 +176,15 @@ export const AssignmentLetterDoc: React.FC = () => {
             leftRole={st.assignorTitle}
             onLeftNameChange={(v) => setField({ assignorName: v })}
             onLeftRoleChange={(v) => setField({ assignorTitle: v })}
-            leftStamped
-            rightHeading="PETUGAS YANG DITUGASKAN"
-            rightName={project.vessel.surveyorName}
+            leftStamped={st.assignorName.toUpperCase().includes('BURHANUDIN')}
+            rightHeading="ASSIGNED SURVEYOR"
+            rightName={st.assigneeName}
             rightRole={st.assigneePosition}
-            onRightNameChange={(v) => updateVessel({ surveyorName: v })}
+            onRightNameChange={(v) => setField({ assigneeName: v })}
             onRightRoleChange={(v) => setField({ assigneePosition: v })}
             rightStamped={false}
             showStamp={docs.showStamp}
+            burhanudinSignaturePng={docs.burhanudinSignaturePng}
           />
         </div>
       </div>
@@ -192,7 +199,7 @@ const RowField: React.FC<{
   bold?: boolean;
   mono?: boolean;
 }> = ({ label, value, onChange, bold, mono }) => (
-  <div className="grid grid-cols-[145px_10px_1fr] items-center">
+  <div className="grid grid-cols-[155px_10px_1fr] items-center">
     <span className="font-semibold">{label}</span>
     <span>:</span>
     <InlineText

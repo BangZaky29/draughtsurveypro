@@ -202,15 +202,16 @@ export const TimeSheetDoc: React.FC = () => {
         {/* Signatures */}
         <SignatureBlock
           leftCompany={project.vessel.surveyCompany || 'PT. OPTIMUS MARINE INDONESIA'}
-          leftName={project.vessel.surveyorName}
+          leftName={tl.surveyorName}
           leftRole="Attending Surveyor"
-          onLeftNameChange={(v) => updateVessel({ surveyorName: v })}
+          onLeftNameChange={(v) => setTl({ surveyorName: v })}
           leftStamped
           rightHeading="VESSEL REPRESENTATIVE"
-          rightName={project.vessel.chiefOfficerName}
+          rightName={tl.chiefOfficerName}
           rightRole="Chief Officer"
-          onRightNameChange={(v) => updateVessel({ chiefOfficerName: v })}
+          onRightNameChange={(v) => setTl({ chiefOfficerName: v })}
           showStamp={docs.showStamp}
+          burhanudinSignaturePng={docs.burhanudinSignaturePng}
           compact
         />
       </div>

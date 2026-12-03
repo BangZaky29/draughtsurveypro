@@ -299,15 +299,16 @@ export const DiscrepancyLopDoc: React.FC = () => {
         {/* Signatures */}
         <SignatureBlock
           leftCompany={project.vessel.surveyCompany || 'PT. OPTIMUS MARINE INDONESIA'}
-          leftName={project.vessel.surveyorName}
+          leftName={lop.surveyorName}
           leftRole="Attending Surveyor"
-          onLeftNameChange={(v) => updateVessel({ surveyorName: v })}
+          onLeftNameChange={(v) => setLop({ surveyorName: v })}
           leftStamped
           rightHeading="VESSEL REPRESENTATIVE"
-          rightName={project.vessel.chiefOfficerName}
+          rightName={lop.chiefOfficerName}
           rightRole="Chief Officer / Master"
-          onRightNameChange={(v) => updateVessel({ chiefOfficerName: v })}
+          onRightNameChange={(v) => setLop({ chiefOfficerName: v })}
           showStamp={docs.showStamp}
+          burhanudinSignaturePng={docs.burhanudinSignaturePng}
           compact
         />
 

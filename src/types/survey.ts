@@ -161,12 +161,14 @@ export interface TimeLogItem {
 
 export interface DocumentTextOverrides {
   showStamp: boolean;
+  burhanudinSignaturePng?: string;
   assignmentLetter: {
     title: string;
     letterNo: string;
     date: string;
     assignorName: string;
     assignorTitle: string;
+    assigneeName: string;
     assigneePosition: string;
     openingText: string;
     assignmentScope: string;
@@ -176,21 +178,29 @@ export interface DocumentTextOverrides {
     title: string;
     remark1: string;
     remark2: string;
+    surveyorName: string;
+    chiefOfficerName: string;
   };
   tankSounding: {
     title: string;
     holdInspectionTitle: string;
     holdInspectionNote: string;
+    surveyorName: string;
+    chiefOfficerName: string;
   };
   certificate: {
     title: string;
     attendingDate: string;
     introText: string;
+    surveyorName: string;
+    chiefOfficerName: string;
   };
   draftStatement: {
     title: string;
     remark1: string;
     remark2: string;
+    surveyorName: string;
+    chiefOfficerName: string;
   };
   discrepancy: {
     title: string;
@@ -202,6 +212,8 @@ export interface DocumentTextOverrides {
     closingBody: string;
     acknowledgeNote: string;
     disclaimerFooter: string;
+    surveyorName: string;
+    chiefOfficerName: string;
   };
 }
 

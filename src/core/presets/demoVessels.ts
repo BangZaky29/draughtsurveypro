@@ -30,45 +30,57 @@ export function createDefaultTanks(
 
 export function createDefaultDocumentOverrides(
   operation: SurveyOperation = 'loading',
-  reportNumber = ''
+  reportNumber = '',
+  defaultSurveyor = 'M. BURHANUDIN',
+  defaultChiefOfficer = 'ZARRAGA FRANCISCO SUMAGUE'
 ): DocumentTextOverrides {
   const opWord = operation === 'loading' ? 'Loading' : 'Discharging';
   return {
     showStamp: true,
+    burhanudinSignaturePng: undefined,
     assignmentLetter: {
-      title: 'SURAT TUGAS',
+      title: 'LETTER OF ASSIGNMENT',
       letterNo: reportNumber ? `ST/${reportNumber}` : 'ST/OMI/DS/001',
       date: new Date().toISOString().slice(0, 10),
-      assignorName: 'OPERATIONAL MANAGER',
-      assignorTitle: 'Operational / Branch Manager',
+      assignorName: 'M. BURHANUDIN',
+      assignorTitle: 'Operational & Attending Surveyor',
+      assigneeName: defaultSurveyor,
       assigneePosition: 'Attending Marine Surveyor',
       openingText:
-        'Yang bertanda tangan di bawah ini, Manajemen PT. Optimus Marine Indonesia, dengan ini menugaskan kepada petugas surveyor di bawah ini untuk melaksanakan pemeriksaan dan perhitungan Draught Survey serta inspeksi terkait:',
+        'The undersigned, Management of PT. Optimus Marine Indonesia, hereby assigns the following marine surveyor to carry out draught survey inspection and related marine survey duties:',
       assignmentScope:
-        'Melaksanakan Initial Draught Survey, Cargo Hold Inspection, Tank Sounding, pemantauan kegiatan muat/bongkar (Time Sheet), Final Draught Survey, serta penerbitan dokumen resmi (Draft Statement, Certificate of Draft Survey, dan Letter of Protest apabila ditemukan selisih di luar toleransi).',
+        'To conduct Initial Draught Survey, Cargo Hold Inspection, Tank Sounding, monitor loading/discharging operations (Time Log), Final Draught Survey, and issue official survey documents (Draft Statement, Certificate of Draft Survey, and Letter of Protest if any discrepancy exceeds tolerance).',
       closingText:
-        'Demikian Surat Tugas ini dibuat untuk dilaksanakan dengan penuh tanggung jawab serta melaporkan hasil kegiatan kepada manajemen dan pihak terkait.'
+        'This Letter of Assignment is issued to be executed with full responsibility and to report all survey findings to management and relevant parties.'
     },
     timeLog: {
       title: 'TIME LOG',
       remark1: 'During initial and final draught survey, weather and sea condition in calm/smooth state.',
-      remark2: 'All operations monitored and recorded in accordance with standard marine survey procedure.'
+      remark2: 'All operations monitored and recorded in accordance with standard marine survey procedure.',
+      surveyorName: defaultSurveyor,
+      chiefOfficerName: defaultChiefOfficer
     },
     tankSounding: {
       title: 'TANK SOUNDING',
       holdInspectionTitle: 'CARGO HOLD INSPECTION & REMARKS',
       holdInspectionNote:
-        'Cargo holds inspected prior to loading: clean, dry, free from residues and odors, hatch covers & coamings in good watertight condition, suitable to receive intended cargo.'
+        'Cargo holds inspected prior to loading: clean, dry, free from residues and odors, hatch covers & coamings in good watertight condition, suitable to receive intended cargo.',
+      surveyorName: defaultSurveyor,
+      chiefOfficerName: defaultChiefOfficer
     },
     certificate: {
       title: 'CERTIFICATE OF DRAFT SURVEY',
       attendingDate: 'NOVEMBER 19 - 22, 2026',
-      introText: `THIS IS TO CERTIFY That The Undersigned Did Carry Out a Draft Survey on The Following Vessel Based on The Tables Provided On Board, The Total Weight of Cargo ${opWord} on The Vessel is Determined and Reported as Follows :`
+      introText: `THIS IS TO CERTIFY That The Undersigned Did Carry Out a Draft Survey on The Following Vessel Based on The Tables Provided On Board, The Total Weight of Cargo ${opWord} on The Vessel is Determined and Reported as Follows :`,
+      surveyorName: defaultSurveyor,
+      chiefOfficerName: defaultChiefOfficer
     },
     draftStatement: {
       title: 'DRAFT STATEMENT',
       remark1: '1. During reading initial draft survey sea smooth condition ( 0.1 - 0.3 M )',
-      remark2: '2. During reading final draft survey sea smooth condition ( 0.1 - 0.3 M )'
+      remark2: '2. During reading final draft survey sea smooth condition ( 0.1 - 0.3 M )',
+      surveyorName: defaultSurveyor,
+      chiefOfficerName: defaultChiefOfficer
     },
     discrepancy: {
       title: 'LETTER OF PROTEST APPARENTLY DISCREPANCY',
@@ -83,7 +95,9 @@ export function createDefaultDocumentOverrides(
       acknowledgeNote:
         'Will you kindly acknowledge receipt on the copy thereof and return it to us. The signature thus obtained are for receipt only and in no way acknowledge responsibility for the discrepancy.',
       disclaimerFooter:
-        'This report reflects our findings at time and place of inspection/testing only and is hereby given to the best of our knowledge and ability but without prejudice towards any question of rights and/or liability of any party concerned. Our responsibility is limited to the exercise of reasonable care.'
+        'This report reflects our findings at time and place of inspection/testing only and is hereby given to the best of our knowledge and ability but without prejudice towards any question of rights and/or liability of any party concerned. Our responsibility is limited to the exercise of reasonable care.',
+      surveyorName: defaultSurveyor,
+      chiefOfficerName: defaultChiefOfficer
     }
   };
 }
@@ -91,13 +105,40 @@ export function createDefaultDocumentOverrides(
 export function mergeDocumentOverrides(
   existing: Partial<DocumentTextOverrides> | undefined,
   operation: SurveyOperation,
-  reportNumber: string
+  reportNumber: string,
+  defaultSurveyor = 'M. BURHANUDIN',
+  defaultChiefOfficer = 'ZARRAGA FRANCISCO SUMAGUE'
 ): DocumentTextOverrides {
-  const base = createDefaultDocumentOverrides(operation, reportNumber);
+  const base = createDefaultDocumentOverrides(
+    operation,
+    reportNumber,
+    defaultSurveyor,
+    defaultChiefOfficer
+  );
   if (!existing) return base;
+
+  const prevAssign = existing.assignmentLetter;
+  const wasOldIndonesianAssignment = prevAssign?.title === 'SURAT TUGAS';
+  const normalizedAssign = {
+    ...base.assignmentLetter,
+    ...(prevAssign ?? {}),
+    ...(prevAssign?.assignorName === 'OPERATIONAL MANAGER'
+      ? { assignorName: 'M. BURHANUDIN', assignorTitle: base.assignmentLetter.assignorTitle }
+      : {}),
+    ...(wasOldIndonesianAssignment
+      ? {
+          title: base.assignmentLetter.title,
+          openingText: base.assignmentLetter.openingText,
+          assignmentScope: base.assignmentLetter.assignmentScope,
+          closingText: base.assignmentLetter.closingText
+        }
+      : {})
+  };
+
   return {
     showStamp: existing.showStamp ?? base.showStamp,
-    assignmentLetter: { ...base.assignmentLetter, ...(existing.assignmentLetter ?? {}) },
+    burhanudinSignaturePng: existing.burhanudinSignaturePng ?? base.burhanudinSignaturePng,
+    assignmentLetter: normalizedAssign,
     timeLog: { ...base.timeLog, ...(existing.timeLog ?? {}) },
     tankSounding: { ...base.tankSounding, ...(existing.tankSounding ?? {}) },
     certificate: { ...base.certificate, ...(existing.certificate ?? {}) },
@@ -255,7 +296,12 @@ export function createSplendorDemoProject(): SurveyProject {
       }
     ],
     timeLogs: DEFAULT_TIME_LOGS.map((t) => ({ ...t })),
-    documents: createDefaultDocumentOverrides('loading', preset.vessel.reportNumber),
+    documents: createDefaultDocumentOverrides(
+      'loading',
+      preset.vessel.reportNumber,
+      preset.vessel.surveyorName,
+      preset.vessel.chiefOfficerName
+    ),
     updatedAt: new Date().toISOString()
   };
 }
@@ -323,7 +369,12 @@ export function createIrisTriumphExcelProject(): SurveyProject {
       }
     ],
     timeLogs: DEFAULT_TIME_LOGS.map((t) => ({ ...t })),
-    documents: createDefaultDocumentOverrides('loading', preset.vessel.reportNumber),
+    documents: createDefaultDocumentOverrides(
+      'loading',
+      preset.vessel.reportNumber,
+      preset.vessel.surveyorName,
+      preset.vessel.chiefOfficerName
+    ),
     updatedAt: new Date().toISOString()
   };
 }
@@ -393,7 +444,12 @@ export function createBlankProject(vesselName: string, keepFrom?: SurveyProject)
       makeBlankStage('stage_final', 'final', 'Final')
     ],
     timeLogs: DEFAULT_TIME_LOGS.map((t) => ({ ...t, date: new Date().toISOString().slice(0, 10), time: '' })),
-    documents: createDefaultDocumentOverrides(op, emptyVessel.reportNumber),
+    documents: createDefaultDocumentOverrides(
+      op,
+      emptyVessel.reportNumber,
+      emptyVessel.surveyorName,
+      emptyVessel.chiefOfficerName
+    ),
     updatedAt: new Date().toISOString()
   };
 }

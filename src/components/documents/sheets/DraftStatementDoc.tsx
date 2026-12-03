@@ -362,15 +362,16 @@ export const DraftStatementDoc: React.FC = () => {
         {/* Signatures */}
         <SignatureBlock
           leftCompany={project.vessel.surveyCompany || 'PT. OPTIMUS MARINE INDONESIA'}
-          leftName={project.vessel.surveyorName}
+          leftName={ds.surveyorName}
           leftRole="Attending Surveyor"
-          onLeftNameChange={(v) => updateVessel({ surveyorName: v })}
+          onLeftNameChange={(v) => setDs({ surveyorName: v })}
           leftStamped
           rightHeading="VESSEL REPRESENTATIVE"
-          rightName={project.vessel.chiefOfficerName}
+          rightName={ds.chiefOfficerName}
           rightRole="Chief Officer"
-          onRightNameChange={(v) => updateVessel({ chiefOfficerName: v })}
+          onRightNameChange={(v) => setDs({ chiefOfficerName: v })}
           showStamp={docs.showStamp}
+          burhanudinSignaturePng={docs.burhanudinSignaturePng}
           compact
         />
       </div>
