@@ -9,7 +9,7 @@ const A4_WIDTH_PX = 794; // 210mm at 96dpi
 
 /**
  * Renders an authentic 210mm x 297mm A4 paper container that auto-scales cleanly
- * on mobile or narrower viewports while printing at exact 1:1 A4 size.
+ * on mobile or narrower viewports while printing at exact 1:1 A4 size with zero borders.
  */
 export const A4SheetWrapper: React.FC<A4SheetWrapperProps> = ({ children, className = '' }) => {
   const outerRef = useRef<HTMLDivElement | null>(null);
@@ -41,7 +41,7 @@ export const A4SheetWrapper: React.FC<A4SheetWrapperProps> = ({ children, classN
   return (
     <div
       ref={outerRef}
-      className="w-full flex justify-center overflow-hidden print:overflow-visible print:block"
+      className="a4-outer-wrap w-full flex justify-center overflow-hidden bg-white print:overflow-visible print:block print:bg-white"
       style={scaledHeight ? { height: `${scaledHeight}px` } : undefined}
     >
       <article
@@ -54,7 +54,7 @@ export const A4SheetWrapper: React.FC<A4SheetWrapperProps> = ({ children, classN
               }
             : undefined
         }
-        className={`a4-paper shrink-0 rounded-sm border border-slate-300 shadow-md print:border-none print:shadow-none ${className}`}
+        className={`a4-paper shrink-0 bg-white border-0 shadow-none print:border-0 print:shadow-none ${className}`}
       >
         {children}
       </article>

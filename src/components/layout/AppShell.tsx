@@ -44,7 +44,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
   const [newModalOpen, setNewModalOpen] = useState(false);
 
   return (
-    <div className="min-h-screen flex flex-col bg-slate-50 text-slate-900">
+    <div className="min-h-screen flex flex-col bg-slate-50 text-slate-900 print:min-h-0 print:bg-white">
       {/* TOP BAR */}
       <header className="bg-slate-900 text-white border-b border-slate-800 no-print">
         <div className="max-w-7xl mx-auto px-3 sm:px-5 py-3 flex flex-wrap items-center justify-between gap-3">
@@ -129,7 +129,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
       <StickyKpiStrip />
 
       {/* BODY: DESKTOP SIDEBAR + WORKSPACE */}
-      <div className="flex-1 max-w-7xl w-full mx-auto flex flex-col lg:flex-row gap-5 px-3 sm:px-5 py-4 pb-24 lg:pb-6">
+      <div className="flex-1 max-w-7xl w-full mx-auto flex flex-col lg:flex-row gap-5 px-3 sm:px-5 py-4 pb-24 lg:pb-6 print:block print:max-w-none print:p-0 print:m-0">
         {/* Desktop Left Navigation Rail */}
         <aside className="hidden lg:flex lg:flex-col lg:w-56 shrink-0 space-y-4 no-print">
           <nav className="bg-white rounded-xl border border-slate-200 p-2 space-y-1 shadow-sm">

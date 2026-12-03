@@ -214,7 +214,7 @@ export const DocumentsPage: React.FC = () => {
   };
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-4 print:space-y-0">
       {/* Control Header (Hidden on Print) */}
       <div className="bg-white p-3 rounded-xl border border-slate-200 shadow-sm space-y-3 no-print">
         {/* 6 Documents + WA Selector */}
@@ -350,7 +350,7 @@ export const DocumentsPage: React.FC = () => {
             </pre>
           </SectionCard>
         ) : (
-          <div className="space-y-2">
+          <div className="space-y-2 print:space-y-0">
             <div className="flex items-center justify-between text-[11px] text-slate-500 px-1 no-print">
               <span>
                 Format A4 Portrait (210 × 297 mm) • Kop Surat &amp; Stempel TTD {project.vessel.surveyorName || 'M. BURHANUDIN'}

@@ -41,6 +41,7 @@
   color: #0f172a;
   box-sizing: border-box;
   padding: 9mm 11mm;
+  border: 0;
 }
 
 @media print {
@@ -55,11 +56,13 @@
   }
 
   html,
-  body {
+  body,
+  #root {
     background: #ffffff !important;
     color: #000000 !important;
     margin: 0 !important;
     padding: 0 !important;
+    border: 0 !important;
   }
 
   .no-print {
@@ -76,17 +79,29 @@
     max-width: none !important;
     padding: 0 !important;
     margin: 0 !important;
+    background: #ffffff !important;
     box-shadow: none !important;
-    border: none !important;
+    border: 0 !important;
+  }
+
+  .a4-outer-wrap {
+    height: auto !important;
+    overflow: visible !important;
+    display: block !important;
+    background: #ffffff !important;
+    padding: 0 !important;
+    margin: 0 !important;
   }
 
   .a4-paper {
     width: 100% !important;
-    min-height: 283mm !important;
+    min-height: auto !important;
     padding: 4mm 6mm !important;
     margin: 0 !important;
+    background: #ffffff !important;
     box-shadow: none !important;
-    border: none !important;
+    border: 0 !important;
+    outline: 0 !important;
     transform: none !important;
   }
 

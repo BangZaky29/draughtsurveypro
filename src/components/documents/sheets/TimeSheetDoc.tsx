@@ -30,9 +30,9 @@ export const TimeSheetDoc: React.FC = () => {
     <A4SheetWrapper>
       <LetterheadHeader companyName={project.vessel.surveyCompany} />
 
-      <div className="space-y-2.5 text-[10.5px] text-slate-900">
+      <div className="space-y-1.5 text-[9.5px] text-slate-900">
         {/* Centered Title */}
-        <div className="text-center pb-1">
+        <div className="text-center">
           <InlineText
             value={tl.title}
             onChange={(v) => setTl({ title: v })}
@@ -43,7 +43,7 @@ export const TimeSheetDoc: React.FC = () => {
 
         {/* Header Info + Loading/Discharging Check */}
         <div className="grid grid-cols-[1fr_140px] gap-4 items-start">
-          <div className="space-y-0.5">
+          <div className="space-y-0">
             <MetaRow
               label="REPORT NUMBER"
               value={project.vessel.reportNumber}
@@ -83,7 +83,7 @@ export const TimeSheetDoc: React.FC = () => {
           </div>
 
           {/* Operation Checkbox */}
-          <div className="border border-slate-400 rounded p-2 space-y-1 text-[10px] font-bold">
+          <div className="border border-slate-400 rounded p-1.5 space-y-1 text-[9.5px] font-bold">
             <button
               type="button"
               onClick={() => updateProjectMeta({ operation: 'loading' })}
@@ -109,49 +109,49 @@ export const TimeSheetDoc: React.FC = () => {
 
         {/* Chronological Table */}
         <div>
-          <table className="w-full border-collapse border border-slate-700 text-[10px]">
+          <table className="w-full border-collapse border border-slate-700 text-[9.5px]">
             <thead>
               <tr className="bg-slate-100 font-bold text-center">
-                <th className="border border-slate-700 py-1 px-1.5 w-8">NO.</th>
-                <th className="border border-slate-700 py-1 px-2 text-left">OCCURRENCY</th>
-                <th className="border border-slate-700 py-1 px-2 w-28">DATE</th>
-                <th className="border border-slate-700 py-1 px-2 w-28">TIME</th>
-                <th className="border border-slate-700 py-1 px-1 w-7 no-print" />
+                <th className="border border-slate-700 py-0.5 px-1.5 w-8">NO.</th>
+                <th className="border border-slate-700 py-0.5 px-2 text-left">OCCURRENCY</th>
+                <th className="border border-slate-700 py-0.5 px-2 w-24">DATE</th>
+                <th className="border border-slate-700 py-0.5 px-2 w-24">TIME</th>
+                <th className="border border-slate-700 py-0.5 px-1 w-7 no-print" />
               </tr>
             </thead>
             <tbody>
               {project.timeLogs.map((row, idx) => (
                 <tr key={row.id}>
-                  <td className="border border-slate-700 py-0.5 px-1.5 text-center font-mono-num font-semibold">
+                  <td className="border border-slate-700 py-0 px-1.5 text-center font-mono-num font-semibold">
                     {idx + 1}
                   </td>
-                  <td className="border border-slate-700 py-0.5 px-1.5">
+                  <td className="border border-slate-700 py-0 px-1.5">
                     <InlineText
                       value={row.occurrence}
                       onChange={(v) => updateTimeLog(row.id, { occurrence: v })}
                       placeholder="Kegiatan..."
-                      className="w-full text-[10px]"
+                      className="w-full text-[9.5px]"
                     />
                   </td>
-                  <td className="border border-slate-700 py-0.5 px-1.5">
+                  <td className="border border-slate-700 py-0 px-1.5">
                     <InlineText
                       value={row.date}
                       onChange={(v) => updateTimeLog(row.id, { date: v })}
                       align="center"
                       placeholder="YYYY-MM-DD"
-                      className="w-full font-mono-num text-[10px]"
+                      className="w-full font-mono-num text-[9.5px]"
                     />
                   </td>
-                  <td className="border border-slate-700 py-0.5 px-1.5">
+                  <td className="border border-slate-700 py-0 px-1.5">
                     <InlineText
                       value={row.time}
                       onChange={(v) => updateTimeLog(row.id, { time: v })}
                       align="center"
                       placeholder="00.00"
-                      className="w-full font-mono-num text-[10px]"
+                      className="w-full font-mono-num text-[9.5px]"
                     />
                   </td>
-                  <td className="border border-slate-700 py-0.5 px-1 text-center no-print">
+                  <td className="border border-slate-700 py-0 px-1 text-center no-print">
                     <button
                       type="button"
                       onClick={() => removeTimeLog(row.id)}
