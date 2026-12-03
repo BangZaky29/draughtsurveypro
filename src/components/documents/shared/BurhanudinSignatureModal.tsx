@@ -191,12 +191,12 @@ export const BurhanudinSignatureModal: React.FC<BurhanudinSignatureModalProps> =
                 <img
                   src="/assets/logo-optimus.png"
                   alt="Sample Stempel"
-                  className="w-11 h-11 object-contain opacity-90 -translate-x-5"
+                  className="w-11 h-11 object-contain opacity-90 -translate-x-4 z-0"
                 />
                 <img
                   src={currentPng}
                   alt="Preview TTD M. Burhanudin"
-                  className="absolute z-10 max-h-12 max-w-[96px] object-contain translate-x-4"
+                  className="absolute z-10 max-h-12 max-w-[96px] object-contain translate-x-2"
                 />
               </div>
               <span className="text-[11px] font-semibold text-slate-600">

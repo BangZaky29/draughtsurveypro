@@ -23,6 +23,82 @@ function isBurhanudinName(name: string): boolean {
   return name.toUpperCase().includes('BURHANUDIN');
 }
 
+interface SignatoryColumnProps {
+  heading: string;
+  name: string;
+  role: string;
+  placeholder: string;
+  onNameChange: (val: string) => void;
+  onRoleChange?: (val: string) => void;
+  stamped: boolean;
+  showStamp: boolean;
+  burhanudinSignaturePng?: string;
+  boxHeight: string;
+}
+
+const SignatoryColumn: React.FC<SignatoryColumnProps> = ({
+  heading,
+  name,
+  role,
+  placeholder,
+  onNameChange,
+  onRoleChange,
+  stamped,
+  showStamp,
+  burhanudinSignaturePng,
+  boxHeight
+}) => {
+  const showPng = Boolean(burhanudinSignaturePng && isBurhanudinName(name));
+
+  return (
+    <div className="flex flex-col items-center">
+      <div className="font-bold uppercase tracking-wide text-slate-900">{heading}</div>
+
+      {/*
+        AREA STEMPEL & TTD (Bisa disesuaikan posisinya di sini):
+        - Stempel: atur ukuran via `w-14 h-14` dan geser horizontal via `-translate-x-4`
+          (angka lebih besar = lebih ke kiri, mis. `-translate-x-6`; lebih kecil = lebih ke kanan, mis. `-translate-x-2`)
+        - TTD PNG: selalu di atas stempel (`z-10` vs `z-0`), atur ukuran via `max-h-14 max-w-[140px]`
+          dan geser horizontal via `translate-x-2` (`translate-x-0` untuk tepat di tengah)
+      */}
+      <div className={`relative w-52 max-w-full flex items-center justify-center ${boxHeight}`}>
+        {showStamp && stamped && (
+          <img
+            src="/assets/logo-optimus.png"
+            alt="Stempel PT. Optimus Marine Indonesia"
+            className="absolute z-0 w-14 h-14 object-contain opacity-90 -translate-x-4 select-none pointer-events-none"
+          />
+        )}
+        {showPng && (
+          <img
+            src={burhanudinSignaturePng}
+            alt="TTD M. Burhanudin"
+            className="relative z-10 max-h-14 max-w-[140px] object-contain translate-x-2 select-none pointer-events-none"
+          />
+        )}
+      </div>
+
+      <InlineText
+        value={name}
+        onChange={onNameChange}
+        align="center"
+        placeholder={placeholder}
+        className="font-extrabold uppercase text-slate-900 border-b border-slate-700 w-52 max-w-full"
+      />
+      {onRoleChange ? (
+        <InlineText
+          value={role}
+          onChange={onRoleChange}
+          align="center"
+          className="text-slate-600 mt-0.5 w-52 max-w-full"
+        />
+      ) : (
+        <div className="text-slate-600 mt-0.5">{role}</div>
+      )}
+    </div>
+  );
+};
+
 export const SignatureBlock: React.FC<SignatureBlockProps> = ({
   leftCompany,
   leftName,
@@ -41,8 +117,6 @@ export const SignatureBlock: React.FC<SignatureBlockProps> = ({
   compact = false
 }) => {
   const boxHeight = compact ? 'h-14' : 'h-16';
-  const showLeftPng = Boolean(burhanudinSignaturePng && isBurhanudinName(leftName));
-  const showRightPng = Boolean(burhanudinSignaturePng && isBurhanudinName(rightName));
 
   return (
     <div
@@ -50,81 +124,31 @@ export const SignatureBlock: React.FC<SignatureBlockProps> = ({
         compact ? 'pt-3 text-[10px]' : 'pt-5 text-[11px]'
       }`}
     >
-      {/* Left Signatory */}
-      <div className="flex flex-col items-center">
-        <div className="font-bold uppercase tracking-wide text-slate-900">{leftCompany}</div>
-        <div className={`relative w-52 max-w-full flex items-center justify-center ${boxHeight}`}>
-          {showStamp && leftStamped && (
-            <img
-              src="/assets/logo-optimus.png"
-              alt="Stempel PT. Optimus Marine Indonesia"
-              className="absolute left-2 w-14 h-14 object-contain opacity-90 select-none pointer-events-none"
-            />
-          )}
-          {showLeftPng && (
-            <img
-              src={burhanudinSignaturePng}
-              alt="TTD M. Burhanudin"
-              className="relative z-10 max-h-14 max-w-[140px] ml-8 object-contain select-none pointer-events-none"
-            />
-          )}
-        </div>
-        <InlineText
-          value={leftName}
-          onChange={onLeftNameChange}
-          align="center"
-          placeholder="Nama Surveyor"
-          className="font-extrabold uppercase text-slate-900 border-b border-slate-700 w-52 max-w-full"
-        />
-        {onLeftRoleChange ? (
-          <InlineText
-            value={leftRole}
-            onChange={onLeftRoleChange}
-            align="center"
-            className="text-slate-600 mt-0.5 w-52 max-w-full"
-          />
-        ) : (
-          <div className="text-slate-600 mt-0.5">{leftRole}</div>
-        )}
-      </div>
+      <SignatoryColumn
+        heading={leftCompany}
+        name={leftName}
+        role={leftRole}
+        placeholder="Nama Surveyor"
+        onNameChange={onLeftNameChange}
+        onRoleChange={onLeftRoleChange}
+        stamped={leftStamped}
+        showStamp={showStamp}
+        burhanudinSignaturePng={burhanudinSignaturePng}
+        boxHeight={boxHeight}
+      />
 
-      {/* Right Signatory */}
-      <div className="flex flex-col items-center">
-        <div className="font-bold uppercase tracking-wide text-slate-900">{rightHeading}</div>
-        <div className={`relative w-52 max-w-full flex items-center justify-center ${boxHeight}`}>
-          {showStamp && rightStamped && (
-            <img
-              src="/assets/logo-optimus.png"
-              alt="Stempel PT. Optimus Marine Indonesia"
-              className="absolute left-2 w-14 h-14 object-contain opacity-90 select-none pointer-events-none"
-            />
-          )}
-          {showRightPng && (
-            <img
-              src={burhanudinSignaturePng}
-              alt="TTD M. Burhanudin"
-              className="relative z-10 max-h-14 max-w-[140px] ml-8 object-contain select-none pointer-events-none"
-            />
-          )}
-        </div>
-        <InlineText
-          value={rightName}
-          onChange={onRightNameChange}
-          align="center"
-          placeholder="Nama Perwakilan"
-          className="font-extrabold uppercase text-slate-900 border-b border-slate-700 w-52 max-w-full"
-        />
-        {onRightRoleChange ? (
-          <InlineText
-            value={rightRole}
-            onChange={onRightRoleChange}
-            align="center"
-            className="text-slate-600 mt-0.5 w-52 max-w-full"
-          />
-        ) : (
-          <div className="text-slate-600 mt-0.5">{rightRole}</div>
-        )}
-      </div>
+      <SignatoryColumn
+        heading={rightHeading}
+        name={rightName}
+        role={rightRole}
+        placeholder="Nama Perwakilan"
+        onNameChange={onRightNameChange}
+        onRoleChange={onRightRoleChange}
+        stamped={rightStamped}
+        showStamp={showStamp}
+        burhanudinSignaturePng={burhanudinSignaturePng}
+        boxHeight={boxHeight}
+      />
     </div>
   );
 };
