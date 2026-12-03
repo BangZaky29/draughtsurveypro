@@ -1,11 +1,13 @@
-import React, { useState } from 'react';
-import { AlertTriangle, CheckCircle2, Database, Lock, Ship, Table2, Unlock } from 'lucide-react';
+import React, { useMemo, useState } from 'react';
+import { AlertTriangle, CheckCircle2, Database, Lock, Search, Ship, Table2, Unlock } from 'lucide-react';
 import { formatNum } from '../core/calculations';
 import { VESSEL_PRESETS } from '../core/presets/demoVessels';
 import { useSurvey } from '../store/useSurveyStore';
 import { NumericInput } from '../components/common/NumericInput';
 import { SectionCard } from '../components/common/SectionCard';
 import { StatusBadge } from '../components/common/StatusBadge';
+
+type DraftRangeFilter = 'all' | '2_4' | '4_6' | '6_8' | '8_10';
 
 export const VesselSetupPage: React.FC = () => {
   const {
@@ -16,35 +18,73 @@ export const VesselSetupPage: React.FC = () => {
     hydroRows,
     hydroAnomalies,
     applyVesselPresetOnly,
+    loadDemoPreset,
     showToast
   } = useSurvey();
 
-  const [showHydroPreview, setShowHydroPreview] = useState(false);
+  const [showHydroPreview, setShowHydroPreview] = useState(true);
+  const [draftQuery, setDraftQuery] = useState('');
+  const [rangeFilter, setRangeFilter] = useState<DraftRangeFilter>('all');
+
   const { vessel } = project;
   const computedLbm = Math.max(0, vessel.lpp - (vessel.distFp + vessel.distAp));
+
+  const anomalyDraftSet = useMemo(
+    () => new Set(hydroAnomalies.map((a) => a.draft.toFixed(2))),
+    [hydroAnomalies]
+  );
+
+  const filteredHydroRows = useMemo(() => {
+    const q = draftQuery.trim().replace(',', '.');
+    return hydroRows.filter((row) => {
+      if (rangeFilter === '2_4' && (row.draft < 2 || row.draft >= 4)) return false;
+      if (rangeFilter === '4_6' && (row.draft < 4 || row.draft >= 6)) return false;
+      if (rangeFilter === '6_8' && (row.draft < 6 || row.draft >= 8)) return false;
+      if (rangeFilter === '8_10' && row.draft < 8) return false;
+      if (q) {
+        return row.draft.toFixed(2).includes(q) || String(row.draft).includes(q);
+      }
+      return true;
+    });
+  }, [hydroRows, rangeFilter, draftQuery]);
 
   return (
     <div className="space-y-4">
       {/* Quick Vessel Presets */}
       <SectionCard
         title="Preset Kapal & Data Demo"
-        subtitle="Muat dimensi dan Hydrostatic Table standar dengan satu klik."
+        subtitle="Pilih muat full demo (kapal + angka survei) atau profil & tabel kapal saja."
         icon={<Database className="w-4 h-4" />}
       >
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           {VESSEL_PRESETS.map((preset) => (
-            <button
+            <div
               key={preset.id}
-              type="button"
-              onClick={() => applyVesselPresetOnly(preset.id)}
-              className="text-left p-3 rounded-lg border border-slate-200 hover:border-blue-500 hover:bg-blue-50/30 transition"
+              className="p-3 rounded-xl border border-slate-200 bg-slate-50/50 space-y-2.5"
             >
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-xs font-extrabold text-slate-900">{preset.name}</span>
-                <StatusBadge tone="info">Gunakan</StatusBadge>
+              <div>
+                <div className="text-xs font-extrabold text-slate-900">{preset.name}</div>
+                <p className="text-[11px] text-slate-500 mt-0.5">{preset.subtitle}</p>
               </div>
-              <p className="text-[11px] text-slate-500 mt-1">{preset.subtitle}</p>
-            </button>
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  onClick={() =>
+                    loadDemoPreset(preset.id as 'iris-triumph' | 'splendor-taichung')
+                  }
+                  className="px-2.5 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-[11px] font-bold transition"
+                >
+                  Muat Full Demo
+                </button>
+                <button
+                  type="button"
+                  onClick={() => applyVesselPresetOnly(preset.id)}
+                  className="px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 text-[11px] font-bold transition"
+                >
+                  Profil &amp; Tabel Saja
+                </button>
+              </div>
+            </div>
           ))}
         </div>
       </SectionCard>
@@ -129,32 +169,34 @@ export const VesselSetupPage: React.FC = () => {
             <NumericInput
               label="Light Ship"
               unit="MT"
-              value={vessel.lightShip || ''}
+              value={vessel.lightShip}
               onChange={(v) => updateVessel({ lightShip: v === '' ? 0 : v })}
             />
             <NumericInput
               label="LPP / LBP"
               unit="m"
-              value={vessel.lpp || ''}
+              value={vessel.lpp}
               onChange={(v) => updateVessel({ lpp: v === '' ? 0 : v })}
               highlight
             />
             <NumericInput
               label="dF (Mark Depan -> FP)"
               unit="m"
-              value={vessel.distFp || ''}
+              value={vessel.distFp}
               onChange={(v) => updateVessel({ distFp: v === '' ? 0 : v })}
+              hint="Isi negatif jika mark di depan FPP"
             />
             <NumericInput
               label="dA (Mark Belakang -> AP)"
               unit="m"
-              value={vessel.distAp || ''}
+              value={vessel.distAp}
               onChange={(v) => updateVessel({ distAp: v === '' ? 0 : v })}
+              hint="Isi negatif jika mark di belakang APP"
             />
             <NumericInput
               label="LBM (Between Marks)"
               unit="m"
-              value={vessel.lbmAuto ? Number(computedLbm.toFixed(3)) : vessel.lbm || ''}
+              value={vessel.lbmAuto ? Number(computedLbm.toFixed(3)) : vessel.lbm}
               disabled={vessel.lbmAuto}
               onChange={(v) => updateVessel({ lbm: v === '' ? 0 : v })}
               rightSlot={
@@ -173,7 +215,7 @@ export const VesselSetupPage: React.FC = () => {
               unit="m"
               value={vessel.dam}
               onChange={(v) => updateVessel({ dam: v === '' ? 0 : v })}
-              hint="0 jika mark tepat di midship; dihitung proporsional terhadap trim"
+              hint="0 jika tepat di midship; (+) aft / (-) fwd"
             />
             <div className="space-y-1">
               <label className="block text-[11px] font-semibold text-slate-600">
@@ -333,29 +375,99 @@ export const VesselSetupPage: React.FC = () => {
           </div>
 
           {showHydroPreview && hydroRows.length > 0 && (
-            <div className="max-h-64 overflow-auto rounded-lg border border-slate-200">
-              <table className="w-full text-xs font-mono-num text-right">
-                <thead className="bg-slate-100 text-slate-600 sticky top-0">
-                  <tr>
-                    <th className="px-2.5 py-1.5 text-left">Draft</th>
-                    <th className="px-2.5 py-1.5">Displ</th>
-                    <th className="px-2.5 py-1.5">TPC</th>
-                    <th className="px-2.5 py-1.5">MTC</th>
-                    <th className="px-2.5 py-1.5">LCF</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {hydroRows.slice(0, 120).map((row, idx) => (
-                    <tr key={idx} className="hover:bg-slate-50">
-                      <td className="px-2.5 py-1 text-left font-bold">{formatNum(row.draft, 2)}</td>
-                      <td className="px-2.5 py-1">{formatNum(row.displ, 2)}</td>
-                      <td className="px-2.5 py-1">{formatNum(row.tpc, 2)}</td>
-                      <td className="px-2.5 py-1">{formatNum(row.mtc, 2)}</td>
-                      <td className="px-2.5 py-1">{formatNum(row.lcf, 2)}</td>
-                    </tr>
+            <div className="space-y-2 pt-2 border-t border-slate-100">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center gap-1">
+                  {(
+                    [
+                      { id: 'all', label: `Semua (${hydroRows.length})` },
+                      { id: '2_4', label: '2.00 – 3.99 m' },
+                      { id: '4_6', label: '4.00 – 5.99 m' },
+                      { id: '6_8', label: '6.00 – 7.99 m' },
+                      { id: '8_10', label: '8.00 – 10.00+ m' }
+                    ] as const
+                  ).map((btn) => (
+                    <button
+                      key={btn.id}
+                      type="button"
+                      onClick={() => setRangeFilter(btn.id)}
+                      className={`px-2.5 py-1 rounded-md text-[11px] font-bold transition ${
+                        rangeFilter === btn.id
+                          ? 'bg-slate-900 text-white'
+                          : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                      }`}
+                    >
+                      {btn.label}
+                    </button>
                   ))}
-                </tbody>
-              </table>
+                </div>
+
+                <div className="relative w-full sm:w-48">
+                  <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
+                  <input
+                    type="text"
+                    value={draftQuery}
+                    onChange={(e) => setDraftQuery(e.target.value)}
+                    placeholder="Cari draft (mis. 9.54)"
+                    className="w-full pl-8 pr-2.5 py-1 rounded-lg border border-slate-300 text-xs font-mono-num focus:outline-none focus:border-blue-600"
+                  />
+                </div>
+              </div>
+
+              <div className="max-h-72 overflow-auto rounded-lg border border-slate-200">
+                <table className="w-full text-xs font-mono-num text-right">
+                  <thead className="bg-slate-100 text-slate-600 sticky top-0 z-10">
+                    <tr>
+                      <th className="px-2.5 py-1.5 text-left">Draft</th>
+                      <th className="px-2.5 py-1.5">Displ</th>
+                      <th className="px-2.5 py-1.5">TPC</th>
+                      <th className="px-2.5 py-1.5">MTC</th>
+                      <th className="px-2.5 py-1.5">LCF</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {filteredHydroRows.length === 0 ? (
+                      <tr>
+                        <td colSpan={5} className="py-4 text-center font-sans text-slate-400">
+                          Tidak ada baris draft yang cocok.
+                        </td>
+                      </tr>
+                    ) : (
+                      filteredHydroRows.map((row, idx) => {
+                        const isAnomaly = anomalyDraftSet.has(row.draft.toFixed(2));
+                        return (
+                          <tr
+                            key={`${row.draft}_${idx}`}
+                            className={
+                              isAnomaly ? 'bg-amber-50 text-amber-950' : 'hover:bg-slate-50'
+                            }
+                          >
+                            <td className="px-2.5 py-1 text-left font-bold">
+                              {formatNum(row.draft, 2)}
+                              {isAnomaly && (
+                                <span className="ml-1.5 text-[10px] font-sans font-bold text-amber-700">
+                                  ⚠
+                                </span>
+                              )}
+                            </td>
+                            <td className="px-2.5 py-1">{formatNum(row.displ, 2)}</td>
+                            <td className="px-2.5 py-1">{formatNum(row.tpc, 2)}</td>
+                            <td className="px-2.5 py-1">{formatNum(row.mtc, 2)}</td>
+                            <td className="px-2.5 py-1">{formatNum(row.lcf, 2)}</td>
+                          </tr>
+                        );
+                      })
+                    )}
+                  </tbody>
+                </table>
+              </div>
+              <div className="text-[11px] text-slate-500 flex justify-between">
+                <span>Menampilkan {filteredHydroRows.length} dari {hydroRows.length} baris</span>
+                <span>
+                  Rentang aktif: {formatNum(hydroRows[0].draft, 2)} m –{' '}
+                  {formatNum(hydroRows[hydroRows.length - 1].draft, 2)} m
+                </span>
+              </div>
             </div>
           )}
         </div>

@@ -318,12 +318,22 @@ export const TankSoundingPage: React.FC = () => {
                       <option value="C">C</option>
                     </select>
                   </div>
-                  <span className="font-mono-num text-xs font-extrabold text-blue-700 shrink-0">
-                    {formatNum(weight, 3)} MT
-                  </span>
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <span className="font-mono-num text-xs font-extrabold text-blue-700">
+                      {formatNum(weight, 3)} MT
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => removeTankRow(tank.id)}
+                      className="p-1 rounded text-slate-400 hover:text-rose-600"
+                      title="Hapus tangki"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
                 </div>
 
-                <div className="grid grid-cols-3 gap-2 text-[11px]">
+                <div className="grid grid-cols-2 gap-2 text-[11px]">
                   <div>
                     <span className="block text-slate-500 mb-0.5">Kategori</span>
                     <select
@@ -339,6 +349,33 @@ export const TankSoundingPage: React.FC = () => {
                         </option>
                       ))}
                     </select>
+                  </div>
+                  <div>
+                    <span className="block text-slate-500 mb-0.5">Sounding / Trim Corr</span>
+                    <div className="grid grid-cols-2 gap-1">
+                      <input
+                        type="number"
+                        inputMode="decimal"
+                        step="0.001"
+                        value={tank.sounding || ''}
+                        onChange={(e) =>
+                          updateTankRow(tank.id, { sounding: Number.parseFloat(e.target.value) || 0 })
+                        }
+                        placeholder="Snd"
+                        className="w-full rounded border border-slate-300 bg-white px-1.5 py-1 font-mono-num"
+                      />
+                      <input
+                        type="number"
+                        inputMode="decimal"
+                        step="0.001"
+                        value={tank.trimCorr || ''}
+                        onChange={(e) =>
+                          updateTankRow(tank.id, { trimCorr: Number.parseFloat(e.target.value) || 0 })
+                        }
+                        placeholder="Trim"
+                        className="w-full rounded border border-slate-300 bg-white px-1.5 py-1 font-mono-num"
+                      />
+                    </div>
                   </div>
                   <div>
                     <span className="block text-slate-500 mb-0.5">Volume (m³)</span>

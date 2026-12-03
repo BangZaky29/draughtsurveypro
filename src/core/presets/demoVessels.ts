@@ -2,10 +2,12 @@ import type { SurveyProject, TankEntry, TimeLogItem, VesselPreset } from '../../
 import { DEFAULT_TANK_TEMPLATE } from '../calculations';
 import { DEFAULT_HYDRO_TEXT } from './defaultHydroData';
 
-export function createDefaultTanks(overrides?: Partial<Record<string, number>>): TankEntry[] {
+export function createDefaultTanks(
+  overrides?: Partial<Record<string, { volume: number; density?: number }>>
+): TankEntry[] {
   return DEFAULT_TANK_TEMPLATE.map((t, idx) => {
     const key = `${t.name}_${t.side}`;
-    const vol = overrides?.[key] ?? 0;
+    const custom = overrides?.[key];
     return {
       id: `tank_${idx + 1}`,
       name: t.name,
@@ -13,8 +15,8 @@ export function createDefaultTanks(overrides?: Partial<Record<string, number>>):
       category: t.category,
       sounding: 0,
       trimCorr: 0,
-      volume: vol,
-      density: t.density
+      volume: custom ? Number(custom.volume.toFixed(3)) : 0,
+      density: custom?.density ?? t.density
     };
   });
 }
@@ -125,11 +127,11 @@ export function createSplendorDemoProject(): SurveyProject {
         deductibleMode: 'summary',
         summaryLiquids: { bw: 2190.67, fw: 79, fo: 351.27, do: 87.53, lo: 18.7, others: 0 },
         tanks: createDefaultTanks({
-          'F.P.T_C': 2190.67 / 1.025,
-          'F.W.T_P': 79,
-          'Fuel Oil (HFO)_C': 351.27 / 0.96,
-          'Diesel Oil (MDO)_C': 87.53 / 0.85,
-          'Lubricant Oil (LO)_C': 18.7 / 0.89
+          'F.P.T_C': { volume: 2190.67, density: 1.0 },
+          'F.W.T_P': { volume: 79, density: 1.0 },
+          'Fuel Oil (HFO)_C': { volume: 351.27, density: 1.0 },
+          'Diesel Oil (MDO)_C': { volume: 87.53, density: 1.0 },
+          'Lubricant Oil (LO)_C': { volume: 18.7, density: 1.0 }
         })
       },
       {
@@ -149,11 +151,11 @@ export function createSplendorDemoProject(): SurveyProject {
         deductibleMode: 'summary',
         summaryLiquids: { bw: 2020.799, fw: 69, fo: 351.27, do: 82.56, lo: 18.7, others: 0 },
         tanks: createDefaultTanks({
-          'F.P.T_C': 2020.799 / 1.025,
-          'F.W.T_P': 69,
-          'Fuel Oil (HFO)_C': 351.27 / 0.96,
-          'Diesel Oil (MDO)_C': 82.56 / 0.85,
-          'Lubricant Oil (LO)_C': 18.7 / 0.89
+          'F.P.T_C': { volume: 2020.799, density: 1.0 },
+          'F.W.T_P': { volume: 69, density: 1.0 },
+          'Fuel Oil (HFO)_C': { volume: 351.27, density: 1.0 },
+          'Diesel Oil (MDO)_C': { volume: 82.56, density: 1.0 },
+          'Lubricant Oil (LO)_C': { volume: 18.7, density: 1.0 }
         })
       }
     ],
@@ -191,7 +193,13 @@ export function createIrisTriumphExcelProject(): SurveyProject {
         density: 1.016,
         deductibleMode: 'summary',
         summaryLiquids: { bw: 2190.67, fw: 79, fo: 351.27, do: 87.53, lo: 18.7, others: 0 },
-        tanks: createDefaultTanks()
+        tanks: createDefaultTanks({
+          'F.P.T_C': { volume: 2190.67, density: 1.0 },
+          'F.W.T_P': { volume: 79, density: 1.0 },
+          'Fuel Oil (HFO)_C': { volume: 351.27, density: 1.0 },
+          'Diesel Oil (MDO)_C': { volume: 87.53, density: 1.0 },
+          'Lubricant Oil (LO)_C': { volume: 18.7, density: 1.0 }
+        })
       },
       {
         id: 'stage_final',
@@ -209,7 +217,13 @@ export function createIrisTriumphExcelProject(): SurveyProject {
         density: 1.019,
         deductibleMode: 'summary',
         summaryLiquids: { bw: 1983.678, fw: 67.56, fo: 349.45, do: 86.88, lo: 18.7, others: 0 },
-        tanks: createDefaultTanks()
+        tanks: createDefaultTanks({
+          'F.P.T_C': { volume: 1983.678, density: 1.0 },
+          'F.W.T_P': { volume: 67.56, density: 1.0 },
+          'Fuel Oil (HFO)_C': { volume: 349.45, density: 1.0 },
+          'Diesel Oil (MDO)_C': { volume: 86.88, density: 1.0 },
+          'Lubricant Oil (LO)_C': { volume: 18.7, density: 1.0 }
+        })
       }
     ],
     timeLogs: DEFAULT_TIME_LOGS.map((t) => ({ ...t })),

@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 
 interface NumericInputProps {
   label: string;
@@ -25,15 +25,46 @@ export const NumericInput: React.FC<NumericInputProps> = ({
   hint,
   rightSlot
 }) => {
+  const [text, setText] = useState<string>(() => (value === '' ? '' : String(value)));
+  const [focused, setFocused] = useState(false);
+
+  useEffect(() => {
+    if (focused) return;
+    setText(value === '' ? '' : String(value));
+  }, [value, focused]);
+
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const raw = e.target.value;
+    setText(raw);
+
     if (raw === '') {
       onChange('');
       return;
     }
-    const parsed = Number.parseFloat(raw);
+
+    // Allow intermediate typing states like "-", "-.", "." without wiping input
+    if (raw === '-' || raw === '.' || raw === '-.') {
+      return;
+    }
+
+    const normalized = raw.replace(',', '.');
+    const parsed = Number.parseFloat(normalized);
     if (Number.isFinite(parsed)) {
       onChange(parsed);
+    }
+  };
+
+  const handleBlur = () => {
+    setFocused(false);
+    if (text === '' || text === '-' || text === '.' || text === '-.') {
+      setText(value === '' ? '' : String(value));
+      return;
+    }
+    const parsed = Number.parseFloat(text.replace(',', '.'));
+    if (Number.isFinite(parsed)) {
+      setText(String(parsed));
+    } else {
+      setText(value === '' ? '' : String(value));
     }
   };
 
@@ -48,8 +79,10 @@ export const NumericInput: React.FC<NumericInputProps> = ({
           type="number"
           inputMode="decimal"
           step={step}
-          value={value}
+          value={text}
           disabled={disabled}
+          onFocus={() => setFocused(true)}
+          onBlur={handleBlur}
           onChange={handleChange}
           placeholder={placeholder}
           className={`w-full rounded-lg border px-3 py-2 text-sm font-mono-num font-semibold transition focus:outline-none ${
