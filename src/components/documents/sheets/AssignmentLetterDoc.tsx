@@ -170,13 +170,13 @@ export const AssignmentLetterDoc: React.FC = () => {
             leftRole={st.assignorTitle}
             onLeftNameChange={(v) => setField({ assignorName: v })}
             onLeftRoleChange={(v) => setField({ assignorTitle: v })}
-            leftStamped={false}
+            leftStamped
             rightHeading="PETUGAS YANG DITUGASKAN"
             rightName={project.vessel.surveyorName}
             rightRole={st.assigneePosition}
             onRightNameChange={(v) => updateVessel({ surveyorName: v })}
             onRightRoleChange={(v) => setField({ assigneePosition: v })}
-            rightStamped
+            rightStamped={false}
             showStamp={docs.showStamp}
           />
         </div>
@@ -198,9 +198,8 @@ const RowField: React.FC<{
     <InlineText
       value={value}
       onChange={onChange}
-      className={`w-full ${bold ? 'font-extrabold' : 'font-semibold'} ${
-        mono ? 'font-mono-num' : ''
-      }`}
+      className={`w-full ${bold ? 'font-extrabold' : 'font-semibold'} ${mono ? 'font-mono-num' : ''
+        }`}
     />
   </div>
 );
