@@ -1,0 +1,548 @@
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import {
+  calculateStageResult,
+  computeCargoQuantity,
+  computeConstant,
+  detectHydroAnomalies,
+  evaluateDiscrepancy,
+  parseHydroTable,
+  toNumber
+} from '../core/calculations';
+import {
+  createBlankProject,
+  createDefaultTanks,
+  createIrisTriumphExcelProject,
+  createSplendorDemoProject,
+  VESSEL_PRESETS
+} from '../core/presets/demoVessels';
+import type {
+  DiscrepancyResult,
+  HydroAnomaly,
+  HydroRow,
+  StageInput,
+  StageResult,
+  SurveyHistoryItem,
+  SurveyProject,
+  TimeLogItem,
+  VesselParticulars
+} from '../types/survey';
+
+export type NavTab = 'vessel' | 'survey' | 'tanks' | 'documents' | 'history';
+
+export interface ToastMessage {
+  id: number;
+  text: string;
+  tone: 'info' | 'success' | 'warning' | 'danger';
+}
+
+const STORAGE_PROJECT_KEY = 'draughtSurvey_project_v4';
+const STORAGE_HISTORY_KEY = 'draughtSurvey_history_v4';
+
+interface SurveyContextValue {
+  project: SurveyProject;
+  activeTab: NavTab;
+  setActiveTab: (tab: NavTab) => void;
+  activeStageId: string;
+  setActiveStageId: (id: string) => void;
+  hydroRows: HydroRow[];
+  hydroAnomalies: HydroAnomaly[];
+  stageResults: Record<string, StageResult>;
+  orderedResults: StageResult[];
+  initialResult: StageResult | null;
+  finalResult: StageResult | null;
+  constant: number;
+  cargo: number;
+  blDiscrepancy: DiscrepancyResult;
+  shoreDiscrepancy: DiscrepancyResult;
+  history: SurveyHistoryItem[];
+  toastState: ToastMessage | null;
+  showToast: (text: string, tone?: ToastMessage['tone']) => void;
+  updateProjectMeta: (
+    patch: Partial<
+      Pick<
+        SurveyProject,
+        'operation' | 'targetQty' | 'shoreScaleQty' | 'tolerancePercent' | 'roundingMode' | 'roundDecimals'
+      >
+    >
+  ) => void;
+  updateVessel: (patch: Partial<VesselParticulars>) => void;
+  setHydroRaw: (raw: string) => void;
+  updateStage: (stageId: string, patch: Partial<StageInput>) => void;
+  syncPortToStarboard: (stageId: string, section: 'fwd' | 'mid' | 'aft' | 'all') => void;
+  copyDeductiblesFromInitial: (targetStageId: string) => void;
+  addIntermediateStage: () => void;
+  removeStage: (stageId: string) => void;
+  addTimeLog: () => void;
+  updateTimeLog: (id: string, patch: Partial<TimeLogItem>) => void;
+  removeTimeLog: (id: string) => void;
+  loadDemoPreset: (presetId: 'splendor-taichung' | 'iris-triumph') => void;
+  applyVesselPresetOnly: (presetId: string) => void;
+  createNewVessel: (vesselName: string, keepHydro: boolean) => void;
+  resetProject: () => void;
+  saveCurrentToHistory: (notify?: boolean) => void;
+  loadFromHistory: (id: string) => void;
+  deleteFromHistory: (id: string) => void;
+  importProjectJson: (jsonText: string) => boolean;
+}
+
+const SurveyContext = createContext<SurveyContextValue | null>(null);
+
+function loadInitialProject(): SurveyProject {
+  try {
+    const raw = localStorage.getItem(STORAGE_PROJECT_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw) as SurveyProject;
+      if (parsed && parsed.vessel && Array.isArray(parsed.stages) && parsed.stages.length >= 2) {
+        return parsed;
+      }
+    }
+  } catch {
+    // ignore corrupted storage
+  }
+  return createIrisTriumphExcelProject();
+}
+
+function loadHistory(): SurveyHistoryItem[] {
+  try {
+    const raw = localStorage.getItem(STORAGE_HISTORY_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw) as SurveyHistoryItem[];
+      if (Array.isArray(parsed)) return parsed;
+    }
+  } catch {
+    // ignore
+  }
+  return [];
+}
+
+export const SurveyProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const [project, setProject] = useState<SurveyProject>(loadInitialProject);
+  const [history, setHistory] = useState<SurveyHistoryItem[]>(loadHistory);
+  const [activeTab, setActiveTab] = useState<NavTab>('survey');
+  const [activeStageId, setActiveStageId] = useState<string>(() => {
+    const init = loadInitialProject();
+    return init.stages[0]?.id ?? 'stage_initial';
+  });
+  const [toastState, setToastState] = useState<ToastMessage | null>(null);
+
+  const showToast = useCallback((text: string, tone: ToastMessage['tone'] = 'info') => {
+    setToastState({ id: Date.now(), text, tone });
+  }, []);
+
+  useEffect(() => {
+    if (!toastState) return;
+    const t = setTimeout(() => setToastState(null), 2800);
+    return () => clearTimeout(t);
+  }, [toastState]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(STORAGE_PROJECT_KEY, JSON.stringify(project));
+    } catch {
+      // storage quota fallback
+    }
+  }, [project]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(STORAGE_HISTORY_KEY, JSON.stringify(history));
+    } catch {
+      // ignore
+    }
+  }, [history]);
+
+  const hydroRows = useMemo(() => parseHydroTable(project.hydroRaw), [project.hydroRaw]);
+  const hydroAnomalies = useMemo(() => detectHydroAnomalies(hydroRows), [hydroRows]);
+
+  const { stageResults, orderedResults, initialResult, finalResult } = useMemo(() => {
+    const map: Record<string, StageResult> = {};
+    const list: StageResult[] = [];
+    for (const st of project.stages) {
+      const res = calculateStageResult(
+        st,
+        project.vessel,
+        hydroRows,
+        project.roundingMode,
+        project.roundDecimals
+      );
+      map[st.id] = res;
+      list.push(res);
+    }
+    const init = list.find((s) => s.kind === 'initial') ?? list[0] ?? null;
+    const fin = [...list].reverse().find((s) => s.kind === 'final') ?? list[list.length - 1] ?? null;
+    return { stageResults: map, orderedResults: list, initialResult: init, finalResult: fin };
+  }, [project.stages, project.vessel, hydroRows, project.roundingMode, project.roundDecimals]);
+
+  const constant = useMemo(() => {
+    if (!initialResult) return 0;
+    return computeConstant(
+      initialResult.netDispl,
+      toNumber(project.vessel.lightShip),
+      project.roundingMode,
+      project.roundDecimals
+    );
+  }, [initialResult, project.vessel.lightShip, project.roundingMode, project.roundDecimals]);
+
+  const cargo = useMemo(() => {
+    if (!initialResult || !finalResult) return 0;
+    return computeCargoQuantity(
+      initialResult.netDispl,
+      finalResult.netDispl,
+      project.operation,
+      project.roundingMode,
+      project.roundDecimals
+    );
+  }, [initialResult, finalResult, project.operation, project.roundingMode, project.roundDecimals]);
+
+  const blDiscrepancy = useMemo(
+    () =>
+      evaluateDiscrepancy(
+        cargo,
+        toNumber(project.targetQty),
+        project.tolerancePercent,
+        project.roundingMode,
+        project.roundDecimals
+      ),
+    [cargo, project.targetQty, project.tolerancePercent, project.roundingMode, project.roundDecimals]
+  );
+
+  const shoreDiscrepancy = useMemo(
+    () =>
+      evaluateDiscrepancy(
+        cargo,
+        toNumber(project.shoreScaleQty),
+        project.tolerancePercent,
+        project.roundingMode,
+        project.roundDecimals
+      ),
+    [cargo, project.shoreScaleQty, project.tolerancePercent, project.roundingMode, project.roundDecimals]
+  );
+
+  const updateProjectMeta = useCallback(
+    (
+      patch: Partial<
+        Pick<
+          SurveyProject,
+          'operation' | 'targetQty' | 'shoreScaleQty' | 'tolerancePercent' | 'roundingMode' | 'roundDecimals'
+        >
+      >
+    ) => {
+      setProject((prev) => ({ ...prev, ...patch, updatedAt: new Date().toISOString() }));
+    },
+    []
+  );
+
+  const updateVessel = useCallback((patch: Partial<VesselParticulars>) => {
+    setProject((prev) => ({
+      ...prev,
+      vessel: { ...prev.vessel, ...patch },
+      updatedAt: new Date().toISOString()
+    }));
+  }, []);
+
+  const setHydroRaw = useCallback((raw: string) => {
+    setProject((prev) => ({ ...prev, hydroRaw: raw, updatedAt: new Date().toISOString() }));
+  }, []);
+
+  const updateStage = useCallback((stageId: string, patch: Partial<StageInput>) => {
+    setProject((prev) => ({
+      ...prev,
+      stages: prev.stages.map((st) => (st.id === stageId ? { ...st, ...patch } : st)),
+      updatedAt: new Date().toISOString()
+    }));
+  }, []);
+
+  const syncPortToStarboard = useCallback(
+    (stageId: string, section: 'fwd' | 'mid' | 'aft' | 'all') => {
+      setProject((prev) => ({
+        ...prev,
+        stages: prev.stages.map((st) => {
+          if (st.id !== stageId) return st;
+          const next = { ...st };
+          if (section === 'fwd' || section === 'all') next.dfs = next.dfp;
+          if (section === 'mid' || section === 'all') next.dms = next.dmp;
+          if (section === 'aft' || section === 'all') next.das = next.dap;
+          return next;
+        }),
+        updatedAt: new Date().toISOString()
+      }));
+      showToast('Nilai Port disalin ke Starboard (P = S).', 'success');
+    },
+    [showToast]
+  );
+
+  const copyDeductiblesFromInitial = useCallback(
+    (targetStageId: string) => {
+      setProject((prev) => {
+        const initStage = prev.stages.find((s) => s.kind === 'initial') ?? prev.stages[0];
+        if (!initStage || initStage.id === targetStageId) return prev;
+        return {
+          ...prev,
+          stages: prev.stages.map((st) =>
+            st.id === targetStageId
+              ? {
+                  ...st,
+                  density: initStage.density,
+                  deductibleMode: initStage.deductibleMode,
+                  summaryLiquids: { ...initStage.summaryLiquids },
+                  tanks: initStage.tanks.map((t) => ({ ...t }))
+                }
+              : st
+          ),
+          updatedAt: new Date().toISOString()
+        };
+      });
+      showToast('Data density & tangki disalin dari Initial.', 'success');
+    },
+    [showToast]
+  );
+
+  const addIntermediateStage = useCallback(() => {
+    const newId = `stage_int_${Date.now()}`;
+    setProject((prev) => {
+      const intCount = prev.stages.filter((s) => s.kind === 'intermediate').length + 1;
+      const initStage = prev.stages.find((s) => s.kind === 'initial') ?? prev.stages[0];
+      const newStage: StageInput = {
+        id: newId,
+        kind: 'intermediate',
+        label: `Intermediate #${intCount}`,
+        date: new Date().toISOString().slice(0, 10),
+        timeRange: '',
+        weatherRemarks: '',
+        dfp: '',
+        dfs: '',
+        dmp: '',
+        dms: '',
+        dap: '',
+        das: '',
+        density: initStage?.density ?? 1.016,
+        deductibleMode: 'summary',
+        summaryLiquids: initStage ? { ...initStage.summaryLiquids } : { bw: 0, fw: 0, fo: 0, do: 0, lo: 0, others: 0 },
+        tanks: createDefaultTanks()
+      };
+      const finalIdx = prev.stages.findIndex((s) => s.kind === 'final');
+      const nextStages = [...prev.stages];
+      if (finalIdx >= 0) {
+        nextStages.splice(finalIdx, 0, newStage);
+      } else {
+        nextStages.push(newStage);
+      }
+      return { ...prev, stages: nextStages, updatedAt: new Date().toISOString() };
+    });
+    setActiveStageId(newId);
+    showToast('Stage Intermediate ditambahkan.', 'success');
+  }, [showToast]);
+
+  const removeStage = useCallback(
+    (stageId: string) => {
+      setProject((prev) => {
+        const target = prev.stages.find((s) => s.id === stageId);
+        if (!target || target.kind !== 'intermediate') return prev;
+        const filtered = prev.stages.filter((s) => s.id !== stageId);
+        return { ...prev, stages: filtered, updatedAt: new Date().toISOString() };
+      });
+      setActiveStageId('stage_initial');
+      showToast('Stage Intermediate dihapus.', 'info');
+    },
+    [showToast]
+  );
+
+  const addTimeLog = useCallback(() => {
+    setProject((prev) => ({
+      ...prev,
+      timeLogs: [
+        ...prev.timeLogs,
+        {
+          id: `tl_${Date.now()}`,
+          occurrence: '',
+          date: new Date().toISOString().slice(0, 10),
+          time: ''
+        }
+      ],
+      updatedAt: new Date().toISOString()
+    }));
+  }, []);
+
+  const updateTimeLog = useCallback((id: string, patch: Partial<TimeLogItem>) => {
+    setProject((prev) => ({
+      ...prev,
+      timeLogs: prev.timeLogs.map((row) => (row.id === id ? { ...row, ...patch } : row)),
+      updatedAt: new Date().toISOString()
+    }));
+  }, []);
+
+  const removeTimeLog = useCallback((id: string) => {
+    setProject((prev) => ({
+      ...prev,
+      timeLogs: prev.timeLogs.filter((row) => row.id !== id),
+      updatedAt: new Date().toISOString()
+    }));
+  }, []);
+
+  const saveCurrentToHistory = useCallback(
+    (notify = true) => {
+      const vName = project.vessel.vesselName.trim();
+      if (!vName) {
+        if (notify) showToast('Isi nama kapal terlebih dahulu sebelum menyimpan.', 'warning');
+        return;
+      }
+      const entry: SurveyHistoryItem = {
+        id: `hist_${Date.now()}`,
+        savedAt: new Date().toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' }),
+        vesselName: vName,
+        reportNumber: project.vessel.reportNumber,
+        operation: project.operation,
+        initNet: initialResult?.netDispl ?? 0,
+        finalNet: finalResult?.netDispl ?? 0,
+        constant,
+        cargo,
+        project: JSON.parse(JSON.stringify(project)) as SurveyProject
+      };
+      setHistory((prev) => [entry, ...prev].slice(0, 50));
+      if (notify) showToast(`Data "${vName}" tersimpan ke History.`, 'success');
+    },
+    [project, initialResult, finalResult, constant, cargo, showToast]
+  );
+
+  const loadFromHistory = useCallback(
+    (id: string) => {
+      const found = history.find((item) => item.id === id);
+      if (!found) return;
+      const cloned = JSON.parse(JSON.stringify(found.project)) as SurveyProject;
+      setProject(cloned);
+      setActiveStageId(cloned.stages[0]?.id ?? 'stage_initial');
+      setActiveTab('survey');
+      showToast(`Memuat data "${found.vesselName}".`, 'success');
+    },
+    [history, showToast]
+  );
+
+  const deleteFromHistory = useCallback(
+    (id: string) => {
+      setHistory((prev) => prev.filter((item) => item.id !== id));
+      showToast('Item riwayat dihapus.', 'info');
+    },
+    [showToast]
+  );
+
+  const loadDemoPreset = useCallback(
+    (presetId: 'splendor-taichung' | 'iris-triumph') => {
+      const next =
+        presetId === 'iris-triumph' ? createIrisTriumphExcelProject() : createSplendorDemoProject();
+      setProject(next);
+      setActiveStageId(next.stages[0]?.id ?? 'stage_initial');
+      showToast(`Dataset contoh "${next.vessel.vesselName}" dimuat.`, 'success');
+    },
+    [showToast]
+  );
+
+  const applyVesselPresetOnly = useCallback(
+    (presetId: string) => {
+      const preset = VESSEL_PRESETS.find((p) => p.id === presetId);
+      if (!preset) return;
+      setProject((prev) => ({
+        ...prev,
+        vessel: { ...preset.vessel },
+        hydroRaw: preset.hydroRaw,
+        updatedAt: new Date().toISOString()
+      }));
+      showToast(`Profil & tabel "${preset.name}" diterapkan.`, 'success');
+    },
+    [showToast]
+  );
+
+  const createNewVessel = useCallback(
+    (vesselName: string, keepHydro: boolean) => {
+      const trimmed = vesselName.trim();
+      if (!trimmed) {
+        showToast('Masukkan nama kapal baru.', 'warning');
+        return;
+      }
+      if (project.vessel.vesselName.trim()) {
+        saveCurrentToHistory(false);
+      }
+      const blank = createBlankProject(trimmed, keepHydro ? project : undefined);
+      setProject(blank);
+      setActiveStageId(blank.stages[0].id);
+      setActiveTab('vessel');
+      showToast(`Kapal aktif disimpan. Membuka "${trimmed}".`, 'success');
+    },
+    [project, saveCurrentToHistory, showToast]
+  );
+
+  const resetProject = useCallback(() => {
+    const blank = createBlankProject('');
+    setProject(blank);
+    setActiveStageId(blank.stages[0].id);
+    showToast('Seluruh input survei dikosongkan.', 'info');
+  }, [showToast]);
+
+  const importProjectJson = useCallback(
+    (jsonText: string): boolean => {
+      try {
+        const parsed = JSON.parse(jsonText) as SurveyProject;
+        if (!parsed || !parsed.vessel || !Array.isArray(parsed.stages) || parsed.stages.length === 0) {
+          showToast('Format file JSON tidak valid.', 'danger');
+          return false;
+        }
+        setProject(parsed);
+        setActiveStageId(parsed.stages[0].id);
+        setActiveTab('survey');
+        showToast(`Berhasil impor data "${parsed.vessel.vesselName || 'Vessel'}".`, 'success');
+        return true;
+      } catch {
+        showToast('Gagal membaca file JSON.', 'danger');
+        return false;
+      }
+    },
+    [showToast]
+  );
+
+  const value: SurveyContextValue = {
+    project,
+    activeTab,
+    setActiveTab,
+    activeStageId,
+    setActiveStageId,
+    hydroRows,
+    hydroAnomalies,
+    stageResults,
+    orderedResults,
+    initialResult,
+    finalResult,
+    constant,
+    cargo,
+    blDiscrepancy,
+    shoreDiscrepancy,
+    history,
+    toastState,
+    showToast,
+    updateProjectMeta,
+    updateVessel,
+    setHydroRaw,
+    updateStage,
+    syncPortToStarboard,
+    copyDeductiblesFromInitial,
+    addIntermediateStage,
+    removeStage,
+    addTimeLog,
+    updateTimeLog,
+    removeTimeLog,
+    loadDemoPreset,
+    applyVesselPresetOnly,
+    createNewVessel,
+    resetProject,
+    saveCurrentToHistory,
+    loadFromHistory,
+    deleteFromHistory,
+    importProjectJson
+  };
+
+  return <SurveyContext.Provider value={value}>{children}</SurveyContext.Provider>;
+};
+
+export function useSurvey(): SurveyContextValue {
+  const ctx = useContext(SurveyContext);
+  if (!ctx) throw new Error('useSurvey must be used inside SurveyProvider');
+  return ctx;
+}
