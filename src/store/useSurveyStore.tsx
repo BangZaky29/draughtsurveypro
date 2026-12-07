@@ -18,6 +18,7 @@ import {
   mergeDocumentOverrides,
   VESSEL_PRESETS
 } from '../core/presets/demoVessels';
+import { DEFAULT_HYDRO_TEXT } from '../core/presets/defaultHydroData';
 import type {
   DiscrepancyResult,
   DocumentTextOverrides,
@@ -123,8 +124,12 @@ function normalizeProject(proj: SurveyProject): SurveyProject {
   if (!mergedDocs.burhanudinSignaturePng) {
     mergedDocs.burhanudinSignaturePng = loadSavedBurhanSignature();
   }
+  const upgradedHydro = proj.hydroRaw?.trim().startsWith('2.00 3509.16 18.69 123.06 -2.83')
+    ? DEFAULT_HYDRO_TEXT
+    : proj.hydroRaw;
   return {
     ...proj,
+    hydroRaw: upgradedHydro,
     documents: mergedDocs
   };
 }

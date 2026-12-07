@@ -31,10 +31,10 @@ describe('Draught Survey Calculation Engine', () => {
 
   it('detects sudden TPC drop anomaly in hydrostatic table', () => {
     const sample = `
-9.52 18894.95 22.14 193.63 3.92
-9.53 18917.10 22.14 193.72 3.92
-9.54 18939.26 21.14 193.81 3.92
-9.55 18961.41 22.15 193.90 3.92`;
+9.52 18894.95 193.63 22.14 3.92
+9.53 18917.10 193.72 22.14 3.92
+9.54 18939.26 193.81 21.14 3.92
+9.55 18961.41 193.90 22.15 3.92`;
     const rows = parseHydroTable(sample);
     const anomalies = detectHydroAnomalies(rows);
     expect(anomalies.length).toBeGreaterThanOrEqual(1);
@@ -184,19 +184,21 @@ describe('Draught Survey Calculation Engine', () => {
   });
 
   it('parses Indonesian comma/dot sparse hydrostatic rows in any order and matches Excel interpolation', () => {
-    // Deliberately unordered sparse rows with Indonesian comma decimals & dot thousands
+    // Deliberately unordered sparse rows (Draft | Displ | MTC | TPC | LCF)
     const sparseRaw = `
-4,56 9834,96 23,16 162,22 -3,09
-4,57 9858,15 23,17 162,31 -3,08
-3,56 7539,27 22,69 153,84 -3,62
-3,57 7561,99 22,69 153,92 -3,62
-4,07 8.704,19 22,93 158,07 -3,37
-4,06 8.681,23 22,93 157,99 -3,39`;
+4,56 9834,96 162,22 23,16 -3,09
+4,57 9858,15 162,31 23,17 -3,08
+3,56 7539,27 153,84 22,69 -3,62
+3,57 7561,99 153,92 22,69 -3,62
+4,07 8.704,19 158,07 22,93 -3,37
+4,06 8.681,23 157,99 22,93 -3,39`;
 
     const rows = parseHydroTable(sparseRaw);
     expect(rows).toHaveLength(6);
     expect(rows[0].draft).toBe(3.56);
     expect(rows[2].displ).toBeCloseTo(8681.23, 2);
+    expect(rows[2].mtc).toBeCloseTo(157.99, 2);
+    expect(rows[2].tpc).toBeCloseTo(22.93, 2);
     expect(rows[5].draft).toBe(4.57);
 
     // Sparse gaps (3.57 -> 4.06 -> 4.56) must NOT trigger false TPC/MTC jump anomalies
@@ -224,10 +226,13 @@ describe('Draught Survey Calculation Engine', () => {
     const missingMain = interpolateHydro(withoutMain, 4.061625);
     expect(missingMain?.missingBracket).toBe(true);
 
-    // Upsert merges & sorts back cleanly
-    const updatedRaw = upsertHydroRowsInText('3,56 7539,27 22,69 153,84 -3,62', [
-      { draft: 4.06, displ: 8681.23, tpc: 22.93, mtc: 157.99, lcf: -3.39 }
+    // Upsert merges & sorts back cleanly in Draft | Displ | MTC | TPC | LCF format
+    const updatedRaw = upsertHydroRowsInText('3,56 7539,27 153,84 22,69 -3,62', [
+      { draft: 4.06, displ: 8681.23, mtc: 157.99, tpc: 22.93, lcf: -3.39 }
     ]);
-    expect(parseHydroTable(updatedRaw)).toHaveLength(2);
+    const reparsed = parseHydroTable(updatedRaw);
+    expect(reparsed).toHaveLength(2);
+    expect(reparsed[1].mtc).toBeCloseTo(157.99, 2);
+    expect(reparsed[1].tpc).toBeCloseTo(22.93, 2);
   });
 });

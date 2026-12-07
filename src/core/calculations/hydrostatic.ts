@@ -39,7 +39,8 @@ export function parseHydroNumber(token: string, commaIsDecimalHint = false): num
 
 /**
  * Parse raw pasted hydrostatic table text (spaces, tabs, semicolons, pipes, or CSV commas).
- * Automatically handles Indonesian comma decimals ("3,56 7539,27 22,69 153,84 -3,62")
+ * Expected 5 columns per line: Draft | Displ | MTC | TPC | LCF
+ * Automatically handles Indonesian comma decimals ("3,56 7539,27 153,84 22,69 -3,62")
  * and thousands separators ("8.681,23" or "8,681.23") in any row order.
  */
 export function parseHydroTable(raw: string): HydroRow[] {
@@ -71,8 +72,8 @@ export function parseHydroTable(raw: string): HydroRow[] {
       parsed.push({
         draft: nums[0],
         displ: nums[1],
-        tpc: nums[2],
-        mtc: nums[3],
+        mtc: nums[2],
+        tpc: nums[3],
         lcf: nums[4]
       });
     }
@@ -83,7 +84,7 @@ export function parseHydroTable(raw: string): HydroRow[] {
 }
 
 /**
- * Merge/upsert new hydrostatic rows into raw text and keep sorted by draft.
+ * Merge/upsert new hydrostatic rows into raw text and keep sorted by draft (Draft Displ MTC TPC LCF).
  */
 export function upsertHydroRowsInText(rawText: string, newRows: HydroRow[]): string {
   const existing = parseHydroTable(rawText);
@@ -102,7 +103,7 @@ export function upsertHydroRowsInText(rawText: string, newRows: HydroRow[]): str
   return merged
     .map(
       (r) =>
-        `${r.draft.toFixed(2)} ${r.displ.toFixed(2)} ${r.tpc.toFixed(2)} ${r.mtc.toFixed(2)} ${r.lcf.toFixed(2)}`
+        `${r.draft.toFixed(2)} ${r.displ.toFixed(2)} ${r.mtc.toFixed(2)} ${r.tpc.toFixed(2)} ${r.lcf.toFixed(2)}`
     )
     .join('\n');
 }

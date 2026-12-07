@@ -264,9 +264,6 @@ export const SurveyStagePage: React.FC = () => {
             </div>
           </SectionCard>
 
-          {/* Full-Width Live Calculation Panel directly below Draft Reading */}
-          {result && <LiveCalculationPanel result={result} defaultOpen />}
-
           {/* Observed Density & Deductibles */}
           <SectionCard
             title="Density & Deductibles (Ballast / Consumables)"
@@ -410,6 +407,9 @@ export const SurveyStagePage: React.FC = () => {
               </div>
             </div>
           </SectionCard>
+
+          {/* Full-Width Live Calculation Panel below Density & Deductibles */}
+          {result && <LiveCalculationPanel result={result} defaultOpen />}
       </div>
     </div>
   );

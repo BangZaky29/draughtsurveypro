@@ -447,15 +447,15 @@ const QuickBracketEditor: React.FC<QuickBracketEditorProps> = ({
     >
       <div className="font-bold text-slate-700">
         {mode === 'main'
-          ? 'Masukkan 2 baris batas untuk dMf (Displ, TPC, LCF):'
+          ? 'Masukkan 2 baris batas untuk dMf (Draft | Displ | MTC | TPC | LCF):'
           : 'Masukkan 2 baris batas MTC (boleh isi Draft & MTC saja):'}
       </div>
 
       <div className="grid grid-cols-5 gap-1.5 text-[9px] font-bold uppercase text-slate-500 px-0.5">
         <span>Draft</span>
         <span>Displ</span>
-        <span>TPC</span>
         <span>MTC</span>
+        <span>TPC</span>
         <span>LCF</span>
       </div>
 
@@ -483,17 +483,17 @@ const QuickBracketEditor: React.FC<QuickBracketEditorProps> = ({
           <input
             type="text"
             inputMode="decimal"
-            value={state.tpc}
-            onChange={(e) => setState({ ...state, tpc: e.target.value })}
-            placeholder="TPC"
+            value={state.mtc}
+            onChange={(e) => setState({ ...state, mtc: e.target.value })}
+            placeholder="MTC"
             className="w-full min-w-0 px-2 py-1 rounded border border-slate-300 bg-white font-mono-num"
           />
           <input
             type="text"
             inputMode="decimal"
-            value={state.mtc}
-            onChange={(e) => setState({ ...state, mtc: e.target.value })}
-            placeholder="MTC"
+            value={state.tpc}
+            onChange={(e) => setState({ ...state, tpc: e.target.value })}
+            placeholder="TPC"
             className="w-full min-w-0 px-2 py-1 rounded border border-slate-300 bg-white font-mono-num"
           />
           <input

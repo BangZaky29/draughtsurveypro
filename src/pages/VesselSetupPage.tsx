@@ -314,7 +314,7 @@ export const VesselSetupPage: React.FC = () => {
       {/* Hydrostatic Table Input + Anomaly Validator */}
       <SectionCard
         title="Hydrostatic Table (Copy-Paste Excel / PDF)"
-        subtitle="Format 5 kolom per baris: Draft | Displ | TPC | MTC | LCF"
+        subtitle="Format 5 kolom per baris: Draft | Displ | MTC | TPC | LCF"
         icon={<Table2 className="w-4 h-4" />}
         rightSlot={
           <div className="flex items-center gap-2">
@@ -401,7 +401,7 @@ export const VesselSetupPage: React.FC = () => {
             rows={7}
             value={project.hydroRaw}
             onChange={(e) => setHydroRaw(e.target.value)}
-            placeholder="Paste baris Hydrostatic Table di sini (Draft Displ TPC MTC LCF), boleh acak & mendukung koma Indonesia (mis: 4,06 8.681,23 22,93 157,99 -3,39)..."
+            placeholder="Paste baris Hydrostatic Table di sini (Draft Displ MTC TPC LCF), boleh acak & mendukung koma Indonesia (mis: 4,06 8.681,23 157,99 22,93 -3,39)..."
             className="w-full p-3 rounded-lg border border-slate-300 bg-slate-50 focus:bg-white font-mono-num text-xs focus:outline-none focus:border-blue-600"
           />
 
@@ -464,8 +464,8 @@ export const VesselSetupPage: React.FC = () => {
                     <tr>
                       <th className="px-2.5 py-1.5 text-left">Draft</th>
                       <th className="px-2.5 py-1.5">Displ</th>
-                      <th className="px-2.5 py-1.5">TPC</th>
                       <th className="px-2.5 py-1.5">MTC</th>
+                      <th className="px-2.5 py-1.5">TPC</th>
                       <th className="px-2.5 py-1.5">LCF</th>
                     </tr>
                   </thead>
@@ -495,8 +495,8 @@ export const VesselSetupPage: React.FC = () => {
                               )}
                             </td>
                             <td className="px-2.5 py-1">{formatNum(row.displ, 2)}</td>
-                            <td className="px-2.5 py-1">{formatNum(row.tpc, 2)}</td>
                             <td className="px-2.5 py-1">{formatNum(row.mtc, 2)}</td>
+                            <td className="px-2.5 py-1">{formatNum(row.tpc, 2)}</td>
                             <td className="px-2.5 py-1">{formatNum(row.lcf, 2)}</td>
                           </tr>
                         );
