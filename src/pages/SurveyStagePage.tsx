@@ -89,9 +89,8 @@ export const SurveyStagePage: React.FC = () => {
         </button>
       </div>
 
-      {/* Desktop Split Workspace: Left = Input, Right = Live Calculation */}
-      <div className="grid grid-cols-1 xl:grid-cols-12 gap-4 items-start">
-        <div className="xl:col-span-7 space-y-4">
+      {/* Full-Width Stacked Workspace: Draft Reading -> Live Calculation -> Deductibles */}
+      <div className="space-y-4">
           {/* 6-Point Draft Reading */}
           <SectionCard
             title={`Pembacaan Draf — ${stage.label}`}
@@ -265,6 +264,9 @@ export const SurveyStagePage: React.FC = () => {
             </div>
           </SectionCard>
 
+          {/* Full-Width Live Calculation Panel directly below Draft Reading */}
+          {result && <LiveCalculationPanel result={result} defaultOpen />}
+
           {/* Observed Density & Deductibles */}
           <SectionCard
             title="Density & Deductibles (Ballast / Consumables)"
@@ -408,12 +410,6 @@ export const SurveyStagePage: React.FC = () => {
               </div>
             </div>
           </SectionCard>
-        </div>
-
-        {/* Right Split Column: Live Calculation Panel */}
-        <div className="xl:col-span-5 xl:sticky xl:top-4">
-          {result && <LiveCalculationPanel result={result} defaultOpen />}
-        </div>
       </div>
     </div>
   );

@@ -174,7 +174,7 @@ export const LiveCalculationPanel: React.FC<LiveCalculationPanelProps> = ({
           </div>
 
           {/* Structured Step Rows */}
-          <div className="divide-y divide-slate-100 border border-slate-200 rounded-lg overflow-hidden">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-px bg-slate-200 border border-slate-200 rounded-lg overflow-hidden">
             <StepRow
               title="1. Mean Drafts (F / M / A)"
               value={`${formatNum(result.df, 3)} / ${formatNum(result.dm, 3)} / ${formatNum(result.da, 3)} m`}
@@ -210,6 +210,7 @@ export const LiveCalculationPanel: React.FC<LiveCalculationPanelProps> = ({
               title="7. Total Deductibles (Liquids)"
               value={`-${formatNum(result.totalLiquids, dec)} MT`}
               sub={`BW ${formatNum(result.liquids.bw, 2)} | FW ${formatNum(result.liquids.fw, 2)} | FO ${formatNum(result.liquids.fo, 2)} | DO ${formatNum(result.liquids.do, 2)}`}
+              fullWidth
             />
           </div>
 
@@ -450,18 +451,26 @@ const QuickBracketEditor: React.FC<QuickBracketEditorProps> = ({
           : 'Masukkan 2 baris batas MTC (boleh isi Draft & MTC saja):'}
       </div>
 
+      <div className="grid grid-cols-5 gap-1.5 text-[9px] font-bold uppercase text-slate-500 px-0.5">
+        <span>Draft</span>
+        <span>Displ</span>
+        <span>TPC</span>
+        <span>MTC</span>
+        <span>LCF</span>
+      </div>
+
       {[
         { label: 'Bawah', state: r1, setState: setR1 },
         { label: 'Atas', state: r2, setState: setR2 }
       ].map(({ label, state, setState }) => (
-        <div key={label} className="grid grid-cols-5 gap-1">
+        <div key={label} className="grid grid-cols-5 gap-1.5">
           <input
             type="text"
             inputMode="decimal"
             value={state.draft}
             onChange={(e) => setState({ ...state, draft: e.target.value })}
             placeholder="Draft"
-            className="px-1.5 py-1 rounded border border-slate-300 bg-white font-mono-num font-bold"
+            className="w-full min-w-0 px-2 py-1 rounded border border-slate-300 bg-white font-mono-num font-bold"
           />
           <input
             type="text"
@@ -469,7 +478,7 @@ const QuickBracketEditor: React.FC<QuickBracketEditorProps> = ({
             value={state.displ}
             onChange={(e) => setState({ ...state, displ: e.target.value })}
             placeholder="Displ"
-            className="px-1.5 py-1 rounded border border-slate-300 bg-white font-mono-num"
+            className="w-full min-w-0 px-2 py-1 rounded border border-slate-300 bg-white font-mono-num"
           />
           <input
             type="text"
@@ -477,7 +486,7 @@ const QuickBracketEditor: React.FC<QuickBracketEditorProps> = ({
             value={state.tpc}
             onChange={(e) => setState({ ...state, tpc: e.target.value })}
             placeholder="TPC"
-            className="px-1.5 py-1 rounded border border-slate-300 bg-white font-mono-num"
+            className="w-full min-w-0 px-2 py-1 rounded border border-slate-300 bg-white font-mono-num"
           />
           <input
             type="text"
@@ -485,7 +494,7 @@ const QuickBracketEditor: React.FC<QuickBracketEditorProps> = ({
             value={state.mtc}
             onChange={(e) => setState({ ...state, mtc: e.target.value })}
             placeholder="MTC"
-            className="px-1.5 py-1 rounded border border-slate-300 bg-white font-mono-num"
+            className="w-full min-w-0 px-2 py-1 rounded border border-slate-300 bg-white font-mono-num"
           />
           <input
             type="text"
@@ -493,7 +502,7 @@ const QuickBracketEditor: React.FC<QuickBracketEditorProps> = ({
             value={state.lcf}
             onChange={(e) => setState({ ...state, lcf: e.target.value })}
             placeholder="LCF"
-            className="px-1.5 py-1 rounded border border-slate-300 bg-white font-mono-num"
+            className="w-full min-w-0 px-2 py-1 rounded border border-slate-300 bg-white font-mono-num"
           />
         </div>
       ))}
@@ -522,8 +531,13 @@ const StepRow: React.FC<{
   value: string;
   sub: string;
   highlight?: boolean;
-}> = ({ title, value, sub, highlight = false }) => (
-  <div className={`px-3 py-2 ${highlight ? 'bg-blue-50/50' : 'bg-white'}`}>
+  fullWidth?: boolean;
+}> = ({ title, value, sub, highlight = false, fullWidth = false }) => (
+  <div
+    className={`px-3 py-2 ${highlight ? 'bg-blue-50/50' : 'bg-white'} ${
+      fullWidth ? 'md:col-span-2' : ''
+    }`}
+  >
     <div className="flex items-center justify-between gap-2">
       <span className="font-semibold text-slate-700">{title}</span>
       <span className={`font-mono-num font-bold ${highlight ? 'text-blue-700' : 'text-slate-900'}`}>
