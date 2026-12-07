@@ -6,7 +6,8 @@ import {
   detectHydroAnomalies,
   evaluateDiscrepancy,
   parseHydroTable,
-  toNumber
+  toNumber,
+  upsertHydroRowsInText
 } from '../core/calculations';
 import {
   createBlankProject,
@@ -71,6 +72,7 @@ interface SurveyContextValue {
   ) => void;
   updateVessel: (patch: Partial<VesselParticulars>) => void;
   setHydroRaw: (raw: string) => void;
+  upsertHydroRows: (rows: HydroRow[]) => void;
   updateStage: (stageId: string, patch: Partial<StageInput>) => void;
   syncPortToStarboard: (stageId: string, section: 'fwd' | 'mid' | 'aft' | 'all') => void;
   copyDeductiblesFromInitial: (targetStageId: string) => void;
@@ -283,6 +285,18 @@ export const SurveyProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   const setHydroRaw = useCallback((raw: string) => {
     setProject((prev) => ({ ...prev, hydroRaw: raw, updatedAt: new Date().toISOString() }));
   }, []);
+
+  const upsertHydroRows = useCallback(
+    (rows: HydroRow[]) => {
+      setProject((prev) => ({
+        ...prev,
+        hydroRaw: upsertHydroRowsInText(prev.hydroRaw, rows),
+        updatedAt: new Date().toISOString()
+      }));
+      showToast(`${rows.length} baris tabel hidrostatik disimpan & diurutkan.`, 'success');
+    },
+    [showToast]
+  );
 
   const updateStage = useCallback((stageId: string, patch: Partial<StageInput>) => {
     setProject((prev) => ({
@@ -678,6 +692,7 @@ export const SurveyProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     updateProjectMeta,
     updateVessel,
     setHydroRaw,
+    upsertHydroRows,
     updateStage,
     syncPortToStarboard,
     copyDeductiblesFromInitial,

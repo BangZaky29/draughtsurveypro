@@ -85,7 +85,8 @@ export function calculateStageResult(
     tpc: 0,
     mtc: 0,
     lcf: 0,
-    outOfRange: true
+    outOfRange: true,
+    missingBracket: true
   };
   const hydroMtc1 = interpolateHydro(hydroRows, qMean + 0.5) ?? {
     draft: qMean + 0.5,
@@ -93,7 +94,8 @@ export function calculateStageResult(
     tpc: 0,
     mtc: 0,
     lcf: 0,
-    outOfRange: true
+    outOfRange: true,
+    missingBracket: true
   };
   const hydroMtc2 = interpolateHydro(hydroRows, qMean - 0.5) ?? {
     draft: qMean - 0.5,
@@ -101,7 +103,8 @@ export function calculateStageResult(
     tpc: 0,
     mtc: 0,
     lcf: 0,
-    outOfRange: true
+    outOfRange: true,
+    missingBracket: true
   };
 
   const displ = stepRound(hydroMain.displ, 3);
@@ -186,6 +189,9 @@ export function calculateStageResult(
     mtc1,
     mtc2,
     dMtc,
+    hydroMain,
+    hydroMtc1,
+    hydroMtc2,
     firstTrimCorr,
     secondTrimCorr,
     displTrim,

@@ -29,6 +29,10 @@ export interface HydroAnomaly {
 
 export interface HydroInterpolationResult extends HydroRow {
   outOfRange: boolean;
+  missingBracket: boolean;
+  lowerRow?: HydroRow;
+  upperRow?: HydroRow;
+  bracketGap?: number;
 }
 
 export interface VesselParticulars {
@@ -130,6 +134,9 @@ export interface StageResult {
   mtc1: number;
   mtc2: number;
   dMtc: number;
+  hydroMain: HydroInterpolationResult;
+  hydroMtc1: HydroInterpolationResult;
+  hydroMtc2: HydroInterpolationResult;
   firstTrimCorr: number;
   secondTrimCorr: number;
   displTrim: number;

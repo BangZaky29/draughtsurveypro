@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { AlertTriangle, CheckCircle2, Database, Lock, Search, Ship, Table2, Unlock } from 'lucide-react';
-import { formatNum } from '../core/calculations';
+import { formatNum, getSuggestedDraftBracket } from '../core/calculations';
 import { VESSEL_PRESETS } from '../core/presets/demoVessels';
 import { useSurvey } from '../store/useSurveyStore';
 import { NumericInput } from '../components/common/NumericInput';
@@ -17,6 +17,7 @@ export const VesselSetupPage: React.FC = () => {
     setHydroRaw,
     hydroRows,
     hydroAnomalies,
+    orderedResults,
     applyVesselPresetOnly,
     loadDemoPreset,
     showToast
@@ -331,6 +332,49 @@ export const VesselSetupPage: React.FC = () => {
         }
       >
         <div className="space-y-3">
+          {/* Active Stage Target Drafts Guide (dMf & MTC ±0.50 m) */}
+          {orderedResults.some((r) => r.qMean > 0) && (
+            <div className="p-3 rounded-lg bg-blue-50/70 border border-blue-200 space-y-1.5 text-xs">
+              <div className="font-bold text-blue-950">
+                Target Draft Aktif (Acuan Baris yang Dicari di Hydrostatic Book):
+              </div>
+              <div className="space-y-1">
+                {orderedResults
+                  .filter((r) => r.qMean > 0)
+                  .map((r) => {
+                    const bMain = getSuggestedDraftBracket(r.qMean);
+                    const bMtc1 = getSuggestedDraftBracket(r.qMean + 0.5);
+                    const bMtc2 = getSuggestedDraftBracket(r.qMean - 0.5);
+                    const okMain = !r.hydroMain.missingBracket && !r.hydroMain.outOfRange;
+                    const okMtc1 = !r.hydroMtc1.missingBracket && !r.hydroMtc1.outOfRange;
+                    const okMtc2 = !r.hydroMtc2.missingBracket && !r.hydroMtc2.outOfRange;
+                    return (
+                      <div
+                        key={r.id}
+                        className="flex flex-wrap items-center gap-1.5 text-[11px] font-mono-num"
+                      >
+                        <span className="font-sans font-bold text-slate-800 min-w-[68px]">
+                          {r.label}:
+                        </span>
+                        <StatusBadge tone={okMain ? 'success' : 'warning'}>
+                          dMf {formatNum(r.qMean, 4)} → {bMain.low.toFixed(2)}–{bMain.high.toFixed(2)} m
+                        </StatusBadge>
+                        <StatusBadge tone={okMtc1 ? 'success' : 'warning'}>
+                          MTC1 {formatNum(r.qMean + 0.5, 4)} → {bMtc1.low.toFixed(2)}–{bMtc1.high.toFixed(2)} m
+                        </StatusBadge>
+                        <StatusBadge tone={okMtc2 ? 'success' : 'warning'}>
+                          MTC2 {formatNum(r.qMean - 0.5, 4)} → {bMtc2.low.toFixed(2)}–{bMtc2.high.toFixed(2)} m
+                        </StatusBadge>
+                      </div>
+                    );
+                  })}
+              </div>
+              <p className="text-[11px] text-blue-900/80">
+                Anda cukup memasukkan baris di sekitar target di atas (tidak harus berurutan dari awal sampai akhir). Tabel otomatis diurutkan.
+              </p>
+            </div>
+          )}
+
           {hydroAnomalies.length > 0 ? (
             <div className="p-3 rounded-lg bg-amber-50 border border-amber-300 text-amber-900 text-xs space-y-1">
               <div className="font-bold flex items-center gap-1.5">
@@ -357,13 +401,13 @@ export const VesselSetupPage: React.FC = () => {
             rows={7}
             value={project.hydroRaw}
             onChange={(e) => setHydroRaw(e.target.value)}
-            placeholder="Paste baris Hydrostatic Table di sini (Draft Displ TPC MTC LCF)..."
+            placeholder="Paste baris Hydrostatic Table di sini (Draft Displ TPC MTC LCF), boleh acak & mendukung koma Indonesia (mis: 4,06 8.681,23 22,93 157,99 -3,39)..."
             className="w-full p-3 rounded-lg border border-slate-300 bg-slate-50 focus:bg-white font-mono-num text-xs focus:outline-none focus:border-blue-600"
           />
 
           <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="text-[11px] text-slate-500">
-              Mendukung pemisah spasi, tab Excel, koma, titik koma, atau pipe.
+              Mendukung desimal koma/titik (mis. 3,56 atau 3.56), pemisah ribuan (8.681,23), spasi, tab Excel, atau CSV. Baris otomatis diurutkan berdasarkan Draft.
             </p>
             <button
               type="button"

@@ -6,9 +6,11 @@ import {
   computeConstant,
   detectHydroAnomalies,
   evaluateDiscrepancy,
+  getSuggestedDraftBracket,
   interpolateHydro,
   parseHydroTable,
-  sumLiquids
+  sumLiquids,
+  upsertHydroRowsInText
 } from '../index';
 import {
   createIrisTriumphExcelProject,
@@ -179,5 +181,53 @@ describe('Draught Survey Calculation Engine', () => {
     const above = interpolateHydro(rows, 10.5);
     expect(below?.outOfRange).toBe(true);
     expect(above?.outOfRange).toBe(true);
+  });
+
+  it('parses Indonesian comma/dot sparse hydrostatic rows in any order and matches Excel interpolation', () => {
+    // Deliberately unordered sparse rows with Indonesian comma decimals & dot thousands
+    const sparseRaw = `
+4,56 9834,96 23,16 162,22 -3,09
+4,57 9858,15 23,17 162,31 -3,08
+3,56 7539,27 22,69 153,84 -3,62
+3,57 7561,99 22,69 153,92 -3,62
+4,07 8.704,19 22,93 158,07 -3,37
+4,06 8.681,23 22,93 157,99 -3,39`;
+
+    const rows = parseHydroTable(sparseRaw);
+    expect(rows).toHaveLength(6);
+    expect(rows[0].draft).toBe(3.56);
+    expect(rows[2].displ).toBeCloseTo(8681.23, 2);
+    expect(rows[5].draft).toBe(4.57);
+
+    // Sparse gaps (3.57 -> 4.06 -> 4.56) must NOT trigger false TPC/MTC jump anomalies
+    const anomalies = detectHydroAnomalies(rows);
+    expect(anomalies).toHaveLength(0);
+
+    // Interpolate at Quarter Mean 4.061625 and MTC1/MTC2 (±0.50 m)
+    const bracket = getSuggestedDraftBracket(4.061625);
+    expect(bracket).toEqual({ low: 4.06, high: 4.07 });
+
+    const main = interpolateHydro(rows, 4.061625);
+    const mtc1 = interpolateHydro(rows, 4.561625);
+    const mtc2 = interpolateHydro(rows, 3.561625);
+
+    expect(main?.missingBracket).toBe(false);
+    expect(main?.displ).toBeCloseTo(8684.961, 3);
+    expect(main?.lcf).toBeCloseTo(-3.387, 3);
+    expect(mtc1?.missingBracket).toBe(false);
+    expect(mtc1?.mtc).toBeCloseTo(162.235, 3);
+    expect(mtc2?.missingBracket).toBe(false);
+    expect(mtc2?.mtc).toBeCloseTo(153.853, 3);
+
+    // If middle bracket (4.06-4.07) is missing, missingBracket should warn true
+    const withoutMain = rows.filter((r) => r.draft < 4.0 || r.draft > 4.1);
+    const missingMain = interpolateHydro(withoutMain, 4.061625);
+    expect(missingMain?.missingBracket).toBe(true);
+
+    // Upsert merges & sorts back cleanly
+    const updatedRaw = upsertHydroRowsInText('3,56 7539,27 22,69 153,84 -3,62', [
+      { draft: 4.06, displ: 8681.23, tpc: 22.93, mtc: 157.99, lcf: -3.39 }
+    ]);
+    expect(parseHydroTable(updatedRaw)).toHaveLength(2);
   });
 });
