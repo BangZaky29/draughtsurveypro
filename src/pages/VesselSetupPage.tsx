@@ -164,6 +164,21 @@ export const VesselSetupPage: React.FC = () => {
                 className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-semibold focus:outline-none focus:border-blue-600"
               />
             </div>
+            <div className="sm:col-span-2 lg:col-span-3">
+              <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                Chief Officer (Patokan TTD Semua Dokumen)
+              </label>
+              <input
+                type="text"
+                value={vessel.chiefOfficerName ?? ''}
+                onChange={(e) => updateVessel({ chiefOfficerName: e.target.value })}
+                placeholder="Contoh: ZARRAGA FRANCISCO SUMAGUE"
+                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-bold uppercase focus:outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-600/15"
+              />
+              <p className="text-[10px] text-slate-400 mt-1">
+                Otomatis menjadi nama perwakilan kapal (Chief Officer) pada kolom tanda tangan semua dokumen.
+              </p>
+            </div>
           </div>
 
           <div className="pt-3 border-t border-slate-100 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">

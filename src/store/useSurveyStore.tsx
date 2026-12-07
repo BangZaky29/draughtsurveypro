@@ -16,6 +16,7 @@ import {
   createIrisTriumphExcelProject,
   createSplendorDemoProject,
   mergeDocumentOverrides,
+  syncChiefOfficerAcrossDocuments,
   VESSEL_PRESETS
 } from '../core/presets/demoVessels';
 import { DEFAULT_HYDRO_TEXT } from '../core/presets/defaultHydroData';
@@ -114,12 +115,16 @@ function loadSavedBurhanSignature(): string | undefined {
 }
 
 function normalizeProject(proj: SurveyProject): SurveyProject {
+  const resolvedChiefOfficer =
+    proj.vessel.chiefOfficerName ??
+    proj.documents?.draftStatement?.chiefOfficerName ??
+    'ZARRAGA FRANCISCO SUMAGUE';
   const mergedDocs = mergeDocumentOverrides(
     proj.documents,
     proj.operation,
     proj.vessel.reportNumber,
     proj.vessel.surveyorName || 'M. BURHANUDIN',
-    proj.vessel.chiefOfficerName || 'ZARRAGA FRANCISCO SUMAGUE'
+    resolvedChiefOfficer
   );
   if (!mergedDocs.burhanudinSignaturePng) {
     mergedDocs.burhanudinSignaturePng = loadSavedBurhanSignature();
@@ -129,6 +134,10 @@ function normalizeProject(proj: SurveyProject): SurveyProject {
     : proj.hydroRaw;
   return {
     ...proj,
+    vessel: {
+      ...proj.vessel,
+      chiefOfficerName: resolvedChiefOfficer
+    },
     hydroRaw: upgradedHydro,
     documents: mergedDocs
   };
@@ -280,11 +289,28 @@ export const SurveyProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   );
 
   const updateVessel = useCallback((patch: Partial<VesselParticulars>) => {
-    setProject((prev) => ({
-      ...prev,
-      vessel: { ...prev.vessel, ...patch },
-      updatedAt: new Date().toISOString()
-    }));
+    setProject((prev) => {
+      const nextVessel = { ...prev.vessel, ...patch };
+      let nextDocuments = prev.documents;
+
+      if (patch.chiefOfficerName !== undefined) {
+        const currentDocs = mergeDocumentOverrides(
+          prev.documents,
+          prev.operation,
+          nextVessel.reportNumber,
+          nextVessel.surveyorName,
+          patch.chiefOfficerName
+        );
+        nextDocuments = syncChiefOfficerAcrossDocuments(currentDocs, patch.chiefOfficerName);
+      }
+
+      return {
+        ...prev,
+        vessel: nextVessel,
+        documents: nextDocuments,
+        updatedAt: new Date().toISOString()
+      };
+    });
   }, []);
 
   const setHydroRaw = useCallback((raw: string) => {

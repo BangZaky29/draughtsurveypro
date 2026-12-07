@@ -13,9 +13,11 @@ import {
   upsertHydroRowsInText
 } from '../index';
 import {
+  createDefaultDocumentOverrides,
   createIrisTriumphExcelProject,
   createSplendorDemoProject,
-  mergeDocumentOverrides
+  mergeDocumentOverrides,
+  syncChiefOfficerAcrossDocuments
 } from '../../presets/demoVessels';
 
 describe('Draught Survey Calculation Engine', () => {
@@ -234,5 +236,16 @@ describe('Draught Survey Calculation Engine', () => {
     expect(reparsed).toHaveLength(2);
     expect(reparsed[1].mtc).toBeCloseTo(157.99, 2);
     expect(reparsed[1].tpc).toBeCloseTo(22.93, 2);
+  });
+
+  it('syncs vessel Chief Officer name across all signed documents without altering surveyor', () => {
+    const docs = createDefaultDocumentOverrides('loading', 'REF-02', 'M. BURHANUDIN', 'OLD OFFICER');
+    const synced = syncChiefOfficerAcrossDocuments(docs, 'BUDI SANTOSO');
+    expect(synced.timeLog.chiefOfficerName).toBe('BUDI SANTOSO');
+    expect(synced.tankSounding.chiefOfficerName).toBe('BUDI SANTOSO');
+    expect(synced.certificate.chiefOfficerName).toBe('BUDI SANTOSO');
+    expect(synced.draftStatement.chiefOfficerName).toBe('BUDI SANTOSO');
+    expect(synced.discrepancy.chiefOfficerName).toBe('BUDI SANTOSO');
+    expect(synced.draftStatement.surveyorName).toBe('M. BURHANUDIN');
   });
 });

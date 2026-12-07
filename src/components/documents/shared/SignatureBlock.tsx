@@ -140,7 +140,11 @@ export const SignatureBlock: React.FC<SignatureBlockProps> = ({
         heading={rightHeading}
         name={rightName}
         role={rightRole}
-        placeholder="Nama Perwakilan"
+        placeholder={
+          rightRole.toLowerCase().includes('chief officer')
+            ? 'Nama Chief Officer'
+            : 'Nama Perwakilan'
+        }
         onNameChange={onRightNameChange}
         onRoleChange={onRightRoleChange}
         stamped={rightStamped}

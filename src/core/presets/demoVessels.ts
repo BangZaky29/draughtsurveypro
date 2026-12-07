@@ -147,6 +147,24 @@ export function mergeDocumentOverrides(
   };
 }
 
+/**
+ * Propagates vessel-level Chief Officer name as the default signatory
+ * across all vessel-representative signed documents.
+ */
+export function syncChiefOfficerAcrossDocuments(
+  docs: DocumentTextOverrides,
+  chiefOfficerName: string
+): DocumentTextOverrides {
+  return {
+    ...docs,
+    timeLog: { ...docs.timeLog, chiefOfficerName },
+    tankSounding: { ...docs.tankSounding, chiefOfficerName },
+    certificate: { ...docs.certificate, chiefOfficerName },
+    draftStatement: { ...docs.draftStatement, chiefOfficerName },
+    discrepancy: { ...docs.discrepancy, chiefOfficerName }
+  };
+}
+
 export const VESSEL_PRESETS: VesselPreset[] = [
   {
     id: 'iris-triumph',
