@@ -11,6 +11,9 @@ interface NumericInputProps {
   disabled?: boolean;
   hint?: string;
   rightSlot?: React.ReactNode;
+  inputRef?: React.Ref<HTMLInputElement>;
+  onEnterKey?: () => void;
+  enterKeyHint?: React.InputHTMLAttributes<HTMLInputElement>['enterKeyHint'];
 }
 
 export const NumericInput: React.FC<NumericInputProps> = ({
@@ -23,7 +26,10 @@ export const NumericInput: React.FC<NumericInputProps> = ({
   highlight = false,
   disabled = false,
   hint,
-  rightSlot
+  rightSlot,
+  inputRef,
+  onEnterKey,
+  enterKeyHint
 }) => {
   const [text, setText] = useState<string>(() => (value === '' ? '' : String(value)));
   const [focused, setFocused] = useState(false);
@@ -35,6 +41,10 @@ export const NumericInput: React.FC<NumericInputProps> = ({
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const raw = e.target.value;
+    // Allow digits, dot, comma, and optional leading minus for clean Indonesian/US decimal input
+    if (!/^-?[\d.,]*$/.test(raw)) {
+      return;
+    }
     setText(raw);
 
     if (raw === '') {
@@ -42,8 +52,8 @@ export const NumericInput: React.FC<NumericInputProps> = ({
       return;
     }
 
-    // Allow intermediate typing states like "-", "-.", "." without wiping input
-    if (raw === '-' || raw === '.' || raw === '-.') {
+    // Allow intermediate typing states like "-", "-.", ".", ",", "-," without wiping input
+    if (raw === '-' || raw === '.' || raw === ',' || raw === '-.' || raw === '-,') {
       return;
     }
 
@@ -56,12 +66,13 @@ export const NumericInput: React.FC<NumericInputProps> = ({
 
   const handleBlur = () => {
     setFocused(false);
-    if (text === '' || text === '-' || text === '.' || text === '-.') {
+    if (text === '' || text === '-' || text === '.' || text === ',' || text === '-.' || text === '-,') {
       setText(value === '' ? '' : String(value));
       return;
     }
     const parsed = Number.parseFloat(text.replace(',', '.'));
     if (Number.isFinite(parsed)) {
+      onChange(parsed);
       setText(String(parsed));
     } else {
       setText(value === '' ? '' : String(value));
@@ -76,14 +87,31 @@ export const NumericInput: React.FC<NumericInputProps> = ({
       </div>
       <div className="relative flex items-center">
         <input
-          type="number"
+          ref={inputRef}
+          type="text"
           inputMode="decimal"
-          step={step}
+          enterKeyHint={enterKeyHint}
+          autoComplete="off"
+          spellCheck={false}
+          data-step={step}
           value={text}
           disabled={disabled}
           onFocus={() => setFocused(true)}
           onBlur={handleBlur}
           onChange={handleChange}
+          onKeyDown={(e) => {
+            if (
+              e.key === 'Enter' &&
+              !e.shiftKey &&
+              !e.ctrlKey &&
+              !e.altKey &&
+              !e.metaKey &&
+              onEnterKey
+            ) {
+              e.preventDefault();
+              onEnterKey();
+            }
+          }}
           placeholder={placeholder}
           className={`w-full rounded-lg border px-3 py-2 text-sm font-mono-num font-semibold transition focus:outline-none ${
             unit ? 'pr-10' : ''

@@ -176,13 +176,15 @@ export const AssignmentLetterDoc: React.FC = () => {
             leftRole={st.assignorTitle}
             onLeftNameChange={(v) => setField({ assignorName: v })}
             onLeftRoleChange={(v) => setField({ assignorTitle: v })}
-            leftStamped={st.assignorName.toUpperCase().includes('BURHANUDIN')}
+            leftStamped
+            leftShowSignature
             rightHeading="ASSIGNED SURVEYOR"
             rightName={st.assigneeName}
             rightRole={st.assigneePosition}
             onRightNameChange={(v) => setField({ assigneeName: v })}
             onRightRoleChange={(v) => setField({ assigneePosition: v })}
             rightStamped={false}
+            rightShowSignature={false}
             showStamp={docs.showStamp}
             burhanudinSignaturePng={docs.burhanudinSignaturePng}
           />

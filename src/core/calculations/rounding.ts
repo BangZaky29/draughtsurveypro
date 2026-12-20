@@ -23,10 +23,16 @@ export function roundValue(
   if (!Number.isFinite(val)) return 0;
   const safeDec = Math.min(6, Math.max(0, Math.trunc(decimals)));
   const factor = 10 ** safeDec;
-  if (mode === 'ceil') return Math.ceil((val - 1e-11) * factor) / factor;
-  if (mode === 'floor') return Math.floor((val + 1e-11) * factor) / factor;
-  const eps = val >= 0 ? 1e-11 : -1e-11;
-  return Math.round((val + eps) * factor) / factor;
+  let result: number;
+  if (mode === 'ceil') {
+    result = Math.ceil((val - 1e-11) * factor) / factor;
+  } else if (mode === 'floor') {
+    result = Math.floor((val + 1e-11) * factor) / factor;
+  } else {
+    const eps = val >= 0 ? 1e-11 : -1e-11;
+    result = Math.round((val + eps) * factor) / factor;
+  }
+  return result === 0 ? 0 : result;
 }
 
 /**
@@ -34,7 +40,8 @@ export function roundValue(
  */
 export function formatNum(val: number, decimals = 3): string {
   if (!Number.isFinite(val)) return (0).toFixed(decimals);
-  return val.toLocaleString('en-US', {
+  const rounded = roundValue(val, 'round', decimals);
+  return rounded.toLocaleString('en-US', {
     minimumFractionDigits: decimals,
     maximumFractionDigits: decimals
   });
@@ -45,6 +52,7 @@ export function formatNum(val: number, decimals = 3): string {
  */
 export function formatSigned(val: number, decimals = 3): string {
   if (!Number.isFinite(val)) return `+${(0).toFixed(decimals)}`;
-  const prefix = val > 0 ? '+' : val < 0 ? '-' : '';
-  return `${prefix}${formatNum(Math.abs(val), decimals)}`;
+  const rounded = roundValue(val, 'round', decimals);
+  const prefix = rounded > 0 ? '+' : rounded < 0 ? '-' : '';
+  return `${prefix}${formatNum(Math.abs(rounded), decimals)}`;
 }

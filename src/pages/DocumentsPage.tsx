@@ -16,6 +16,7 @@ import {
   ShieldCheck,
   X
 } from 'lucide-react';
+import { hasTankSummaryMismatch, toNumber } from '../core/calculations';
 import { buildWhatsAppReport, type WhatsAppFormatMode } from '../core/formatters/whatsappReport';
 import { createDefaultDocumentOverrides } from '../core/presets/demoVessels';
 import { useSurvey } from '../store/useSurveyStore';
@@ -117,6 +118,8 @@ const PRINTABLE_ORDER: PrintableDocKey[] = [
 export const DocumentsPage: React.FC = () => {
   const {
     project,
+    orderedResults,
+    hydroAnomalies,
     initialResult,
     finalResult,
     constant,
@@ -144,6 +147,28 @@ export const DocumentsPage: React.FC = () => {
 
   const docs =
     project.documents ?? createDefaultDocumentOverrides(project.operation, project.vessel.reportNumber);
+
+  const preflightIssues: string[] = [];
+  if (toNumber(project.vessel.lpp) <= 0) {
+    preflightIssues.push('LPP kapal belum diisi.');
+  }
+  for (const r of orderedResults) {
+    if (r.qMean <= 0) continue;
+    if (r.hydroMain.outOfRange || r.hydroMain.missingBracket) {
+      preflightIssues.push(`${r.label}: dMf belum memiliki bracket valid di Tabel Hidrostatik.`);
+    } else if (r.mtcOutOfRange || r.hydroMtc1.missingBracket || r.hydroMtc2.missingBracket) {
+      preflightIssues.push(`${r.label}: MTC ±0.50 m belum lengkap/keluar batas tabel.`);
+    }
+    if (r.lcfWarning) {
+      preflightIssues.push(`${r.label}: Konvensi LCF kemungkinan tidak sesuai tabel.`);
+    }
+  }
+  if (hydroAnomalies.length > 0) {
+    preflightIssues.push(`Terdapat ${hydroAnomalies.length} anomali di Tabel Hidrostatik.`);
+  }
+  if (project.stages.some((st) => hasTankSummaryMismatch(st))) {
+    preflightIssues.push('Mode Summary tidak sinkron dengan rincian baris Tank Sounding.');
+  }
 
   useEffect(() => {
     const onAfterPrint = () => {
@@ -280,7 +305,7 @@ export const DocumentsPage: React.FC = () => {
             >
               <PenTool className="w-3.5 h-3.5" />
               <span>
-                TTD M. Burhanudin{docs.burhanudinSignaturePng ? ' ✓' : ''}
+                TTD Surveyor{docs.burhanudinSignaturePng ? ' ✓' : ''}
               </span>
             </button>
 
@@ -295,8 +320,14 @@ export const DocumentsPage: React.FC = () => {
               </button>
             )}
 
-            <span className="hidden md:inline text-[11px] text-slate-500">
-              Klik langsung teks/kolom di lembar A4 untuk mengedit sebelum cetak PDF.
+            <span className="hidden lg:inline-flex items-center gap-1.5 text-[11px] text-slate-500">
+              <span>Navigasi sel A4:</span>
+              <kbd className="px-1.5 py-0.5 rounded bg-slate-100 border border-slate-200 font-mono-num text-[10px] font-bold text-slate-700">
+                Shift+Enter ↓
+              </kbd>
+              <kbd className="px-1.5 py-0.5 rounded bg-slate-100 border border-slate-200 font-mono-num text-[10px] font-bold text-slate-700">
+                Shift+↑↓←→
+              </kbd>
             </span>
           </div>
 
@@ -333,8 +364,23 @@ export const DocumentsPage: React.FC = () => {
         </div>
       </div>
 
-      {/* Single Active Document View (Hidden when batch printing) */}
-      <div className={batchPrintActive ? 'hidden' : 'block'}>
+      {/* Pre-Flight Verification Banner before Printing */}
+      {preflightIssues.length > 0 && (
+        <div className="no-print p-3 rounded-xl bg-amber-50 border border-amber-300 text-amber-950 text-xs space-y-1">
+          <div className="font-bold flex items-center gap-1.5">
+            <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0" />
+            <span>Pre-Flight Check Sebelum Cetak PDF ({preflightIssues.length} catatan):</span>
+          </div>
+          <ul className="list-disc pl-5 text-[11px] space-y-0.5">
+            {preflightIssues.map((msg, i) => (
+              <li key={i}>{msg}</li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      {/* Single Active Document View (Only hidden during print when batch printing is active) */}
+      <div className={batchPrintActive ? 'print:hidden' : 'block'}>
         {docTab === 'whatsapp' ? (
           <SectionCard
             title="Pratinjau Laporan WhatsApp"

@@ -12,10 +12,15 @@ import {
   formatNum,
   formatSigned,
   getSuggestedDraftBracket,
-  parseHydroNumber
+  parseHydroFieldNumber
 } from '../../core/calculations';
 import { useSurvey } from '../../store/useSurveyStore';
-import type { HydroInterpolationResult, HydroRow, StageResult } from '../../types/survey';
+import type {
+  HydroInterpolationResult,
+  HydroRow,
+  HydroRowUpsert,
+  StageResult
+} from '../../types/survey';
 import { StatusBadge } from '../common/StatusBadge';
 
 interface LiveCalculationPanelProps {
@@ -27,7 +32,7 @@ export const LiveCalculationPanel: React.FC<LiveCalculationPanelProps> = ({
   result,
   defaultOpen = true
 }) => {
-  const { upsertHydroRows } = useSurvey();
+  const { project, upsertHydroRows } = useSurvey();
   const [expanded, setExpanded] = useState(defaultOpen);
   const [editingTarget, setEditingTarget] = useState<'main' | 'mtc1' | 'mtc2' | null>(null);
   const dec = result.roundDec;
@@ -107,12 +112,50 @@ export const LiveCalculationPanel: React.FC<LiveCalculationPanelProps> = ({
             </div>
           )}
 
+          {result.lcfWarning && (
+            <div className="flex items-start gap-2 p-2.5 rounded-lg bg-rose-50 border border-rose-300 text-rose-900">
+              <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+              <div className="space-y-0.5">
+                <div className="font-bold">Peringatan Konvensi LCF:</div>
+                <div className="text-[11px]">{result.lcfWarning}</div>
+              </div>
+            </div>
+          )}
+
+          {result.mtcOutOfRange && !result.hydroMain.outOfRange && (
+            <div className="flex items-start gap-2 p-2.5 rounded-lg bg-amber-50 border border-amber-300 text-amber-900">
+              <Info className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+              <div className="text-[11px]">
+                <strong>MTC ±0.50 m melewati batas tabel:</strong> ΔMTC dinormalisasi pada bentang{' '}
+                <span className="font-mono-num font-bold">{formatNum(result.mtcSpanUsed, 3)} m</span>{' '}
+                (hasil: <span className="font-mono-num font-bold">{formatSigned(result.dMtc, 3)}</span> /m).
+                Lengkapi baris MTC di tabel untuk akurasi penuh.
+              </div>
+            </div>
+          )}
+
           <div className="flex flex-wrap gap-1.5">
             <StatusBadge tone="info">{trimLabel}</StatusBadge>
             <StatusBadge tone={Math.abs(result.deflection) > 0.1 ? 'warning' : 'neutral'}>
               {deflectionLabel}: {formatSigned(result.deflection, 3)} m
             </StatusBadge>
+            <StatusBadge
+              tone={
+                result.maxList > 0.3
+                  ? 'danger'
+                  : result.maxList > 0.15
+                  ? 'warning'
+                  : 'neutral'
+              }
+            >
+              List Maks: {formatNum(result.maxList, 3)} m
+            </StatusBadge>
             <StatusBadge tone="neutral">LBM: {formatNum(result.effectiveLbm, 3)} m</StatusBadge>
+            {result.keelThickness > 0 && (
+              <StatusBadge tone="info">
+                Keel (K): -{formatNum(result.keelThickness, 3)} m
+              </StatusBadge>
+            )}
           </div>
 
           {/* Excel-Style Interpolation Targets (dMf, MTC 1 +0.50m, MTC 2 -0.50m) */}
@@ -189,12 +232,20 @@ export const LiveCalculationPanel: React.FC<LiveCalculationPanelProps> = ({
               title="3. True Trim & Quarter Mean (dMf)"
               value={`${formatNum(result.qMean, 6)} m`}
               highlight
-              sub={`True Trim: ${formatSigned(result.trueTrim, 3)} m | AMD: ${formatNum(result.dM, 4)} m`}
+              sub={
+                result.keelThickness > 0
+                  ? `True Trim: ${formatSigned(result.trueTrim, 3)} m | Raw dMf: ${formatNum(result.qMeanRaw, 6)} − K ${formatNum(result.keelThickness, 3)} m`
+                  : `True Trim: ${formatSigned(result.trueTrim, 3)} m | AMD: ${formatNum(result.dM, 4)} m`
+              }
             />
             <StepRow
               title="4. Hydrostatic Table Lookup"
               value={`${formatNum(result.displ, 3)} MT`}
-              sub={`TPC ${formatNum(result.tpc, 3)} | LCF ${formatSigned(result.lcfRaw, 3)} m | ΔMTC ${formatSigned(result.dMtc, 3)}`}
+              sub={
+                project.vessel.lcfConvention === 'from_ap' || project.vessel.lcfConvention === 'from_fp'
+                  ? `TPC ${formatNum(result.tpc, 3)} | LCF ${formatNum(result.lcfRaw, 3)} → Mid ${formatSigned(result.lcfEffective, 3)} m | ΔMTC ${formatSigned(result.dMtc, 3)}`
+                  : `TPC ${formatNum(result.tpc, 3)} | LCF ${formatSigned(result.lcfRaw, 3)} m | ΔMTC ${formatSigned(result.dMtc, 3)}`
+              }
             />
             <StepRow
               title="5. 1st & 2nd Trim Correction"
@@ -209,7 +260,7 @@ export const LiveCalculationPanel: React.FC<LiveCalculationPanelProps> = ({
             <StepRow
               title="7. Total Deductibles (Liquids)"
               value={`-${formatNum(result.totalLiquids, dec)} MT`}
-              sub={`BW ${formatNum(result.liquids.bw, 2)} | FW ${formatNum(result.liquids.fw, 2)} | FO ${formatNum(result.liquids.fo, 2)} | DO ${formatNum(result.liquids.do, 2)}`}
+              sub={`BW ${formatNum(result.liquids.bw, 2)} | FW ${formatNum(result.liquids.fw, 2)} | FO ${formatNum(result.liquids.fo, 2)} | DO ${formatNum(result.liquids.do, 2)} | LO ${formatNum(result.liquids.lo, 2)}${result.liquids.others > 0 ? ` | Oth ${formatNum(result.liquids.others, 2)}` : ''}`}
               fullWidth
             />
           </div>
@@ -241,7 +292,7 @@ interface InterpolationBracketCardProps {
   mode: 'main' | 'mtc';
   isEditing: boolean;
   onToggleEdit: () => void;
-  onSaveRows: (rows: HydroRow[]) => void;
+  onSaveRows: (rows: HydroRowUpsert[]) => void;
 }
 
 const InterpolationBracketCard: React.FC<InterpolationBracketCardProps> = ({
@@ -281,9 +332,9 @@ const InterpolationBracketCard: React.FC<InterpolationBracketCardProps> = ({
           <button
             type="button"
             onClick={onToggleEdit}
-            className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-slate-900 hover:bg-slate-700 text-white text-[10px] font-bold"
+            className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-slate-900 hover:bg-slate-700 text-white text-[10.5px] font-bold transition"
           >
-            <Plus className="w-2.5 h-2.5" />
+            <Plus className="w-3 h-3" />
             <span>{isEditing ? 'Tutup' : needsData ? 'Input 2 Baris' : 'Edit'}</span>
           </button>
         </div>
@@ -390,7 +441,7 @@ interface QuickBracketEditorProps {
   highInit?: HydroRow;
   mode: 'main' | 'mtc';
   onCancel: () => void;
-  onSave: (rows: HydroRow[]) => void;
+  onSave: (rows: HydroRowUpsert[]) => void;
 }
 
 const QuickBracketEditor: React.FC<QuickBracketEditorProps> = ({
@@ -418,23 +469,23 @@ const QuickBracketEditor: React.FC<QuickBracketEditorProps> = ({
 
   const handleSave = (e: React.FormEvent) => {
     e.preventDefault();
-    const parseRow = (row: typeof r1): HydroRow | null => {
-      const draft = parseHydroNumber(row.draft, true);
-      if (!Number.isFinite(draft)) return null;
-      const displ = parseHydroNumber(row.displ, true);
-      const tpc = parseHydroNumber(row.tpc, true);
-      const mtc = parseHydroNumber(row.mtc, true);
-      const lcf = parseHydroNumber(row.lcf, true);
-      return {
-        draft,
-        displ: Number.isFinite(displ) ? displ : 0,
-        tpc: Number.isFinite(tpc) ? tpc : 0,
-        mtc: Number.isFinite(mtc) ? mtc : 0,
-        lcf: Number.isFinite(lcf) ? lcf : 0
-      };
+    const parseOpt = (raw: string, field: keyof HydroRow): number | undefined => {
+      if (!raw.trim()) return undefined;
+      const n = parseHydroFieldNumber(raw, field);
+      return Number.isFinite(n) ? n : undefined;
     };
 
-    const rows = [parseRow(r1), parseRow(r2)].filter((x): x is HydroRow => x !== null);
+    const parseRow = (row: typeof r1): HydroRowUpsert | null => {
+      const draft = parseHydroFieldNumber(row.draft, 'draft');
+      if (!Number.isFinite(draft)) return null;
+      const displ = parseOpt(row.displ, 'displ');
+      const tpc = parseOpt(row.tpc, 'tpc');
+      const mtc = parseOpt(row.mtc, 'mtc');
+      const lcf = parseOpt(row.lcf, 'lcf');
+      return { draft, displ, tpc, mtc, lcf };
+    };
+
+    const rows = [parseRow(r1), parseRow(r2)].filter((x): x is HydroRowUpsert => x !== null);
     if (rows.length > 0) {
       onSave(rows);
     }
@@ -443,7 +494,7 @@ const QuickBracketEditor: React.FC<QuickBracketEditorProps> = ({
   return (
     <form
       onSubmit={handleSave}
-      className="p-2 rounded-lg bg-slate-50 border border-blue-200 space-y-2 text-[10px]"
+      className="p-2.5 rounded-lg bg-slate-50 border border-blue-200 space-y-2.5 text-[11px]"
     >
       <div className="font-bold text-slate-700">
         {mode === 'main'
@@ -451,7 +502,8 @@ const QuickBracketEditor: React.FC<QuickBracketEditorProps> = ({
           : 'Masukkan 2 baris batas MTC (boleh isi Draft & MTC saja):'}
       </div>
 
-      <div className="grid grid-cols-5 gap-1.5 text-[9px] font-bold uppercase text-slate-500 px-0.5">
+      {/* Desktop 5-Column Header */}
+      <div className="hidden sm:grid sm:grid-cols-5 gap-1.5 text-[9.5px] font-bold uppercase text-slate-500 px-0.5">
         <span>Draft</span>
         <span>Displ</span>
         <span>MTC</span>
@@ -460,64 +512,97 @@ const QuickBracketEditor: React.FC<QuickBracketEditorProps> = ({
       </div>
 
       {[
-        { label: 'Bawah', state: r1, setState: setR1 },
-        { label: 'Atas', state: r2, setState: setR2 }
+        { label: 'Baris Bawah', state: r1, setState: setR1 },
+        { label: 'Baris Atas', state: r2, setState: setR2 }
       ].map(({ label, state, setState }) => (
-        <div key={label} className="grid grid-cols-5 gap-1.5">
-          <input
-            type="text"
-            inputMode="decimal"
-            value={state.draft}
-            onChange={(e) => setState({ ...state, draft: e.target.value })}
-            placeholder="Draft"
-            className="w-full min-w-0 px-2 py-1 rounded border border-slate-300 bg-white font-mono-num font-bold"
-          />
-          <input
-            type="text"
-            inputMode="decimal"
-            value={state.displ}
-            onChange={(e) => setState({ ...state, displ: e.target.value })}
-            placeholder="Displ"
-            className="w-full min-w-0 px-2 py-1 rounded border border-slate-300 bg-white font-mono-num"
-          />
-          <input
-            type="text"
-            inputMode="decimal"
-            value={state.mtc}
-            onChange={(e) => setState({ ...state, mtc: e.target.value })}
-            placeholder="MTC"
-            className="w-full min-w-0 px-2 py-1 rounded border border-slate-300 bg-white font-mono-num"
-          />
-          <input
-            type="text"
-            inputMode="decimal"
-            value={state.tpc}
-            onChange={(e) => setState({ ...state, tpc: e.target.value })}
-            placeholder="TPC"
-            className="w-full min-w-0 px-2 py-1 rounded border border-slate-300 bg-white font-mono-num"
-          />
-          <input
-            type="text"
-            inputMode="decimal"
-            value={state.lcf}
-            onChange={(e) => setState({ ...state, lcf: e.target.value })}
-            placeholder="LCF"
-            className="w-full min-w-0 px-2 py-1 rounded border border-slate-300 bg-white font-mono-num"
-          />
+        <div
+          key={label}
+          className="space-y-1.5 sm:space-y-0 p-2 sm:p-0 rounded-lg sm:rounded-none bg-white sm:bg-transparent border sm:border-0 border-slate-200"
+        >
+          <div className="sm:hidden text-[10px] font-extrabold uppercase tracking-wider text-blue-700">
+            {label}
+          </div>
+          <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 sm:gap-1.5">
+            <div>
+              <span className="sm:hidden block text-[9.5px] font-bold text-slate-500 mb-0.5">
+                Draft (m)
+              </span>
+              <input
+                type="text"
+                inputMode="decimal"
+                value={state.draft}
+                onChange={(e) => setState({ ...state, draft: e.target.value })}
+                placeholder="Draft"
+                className="w-full min-w-0 px-2 py-1.5 sm:py-1 rounded border border-slate-300 bg-white font-mono-num font-bold text-xs sm:text-[11px]"
+              />
+            </div>
+            <div>
+              <span className="sm:hidden block text-[9.5px] font-bold text-slate-500 mb-0.5">
+                Displ (MT)
+              </span>
+              <input
+                type="text"
+                inputMode="decimal"
+                value={state.displ}
+                onChange={(e) => setState({ ...state, displ: e.target.value })}
+                placeholder="Displ"
+                className="w-full min-w-0 px-2 py-1.5 sm:py-1 rounded border border-slate-300 bg-white font-mono-num text-xs sm:text-[11px]"
+              />
+            </div>
+            <div>
+              <span className="sm:hidden block text-[9.5px] font-bold text-slate-500 mb-0.5">
+                MTC
+              </span>
+              <input
+                type="text"
+                inputMode="decimal"
+                value={state.mtc}
+                onChange={(e) => setState({ ...state, mtc: e.target.value })}
+                placeholder="MTC"
+                className="w-full min-w-0 px-2 py-1.5 sm:py-1 rounded border border-slate-300 bg-white font-mono-num text-xs sm:text-[11px]"
+              />
+            </div>
+            <div>
+              <span className="sm:hidden block text-[9.5px] font-bold text-slate-500 mb-0.5">
+                TPC
+              </span>
+              <input
+                type="text"
+                inputMode="decimal"
+                value={state.tpc}
+                onChange={(e) => setState({ ...state, tpc: e.target.value })}
+                placeholder="TPC"
+                className="w-full min-w-0 px-2 py-1.5 sm:py-1 rounded border border-slate-300 bg-white font-mono-num text-xs sm:text-[11px]"
+              />
+            </div>
+            <div className="col-span-2 sm:col-span-1">
+              <span className="sm:hidden block text-[9.5px] font-bold text-slate-500 mb-0.5">
+                LCF (m)
+              </span>
+              <input
+                type="text"
+                inputMode="decimal"
+                value={state.lcf}
+                onChange={(e) => setState({ ...state, lcf: e.target.value })}
+                placeholder="LCF"
+                className="w-full min-w-0 px-2 py-1.5 sm:py-1 rounded border border-slate-300 bg-white font-mono-num text-xs sm:text-[11px]"
+              />
+            </div>
+          </div>
         </div>
       ))}
 
-      <div className="flex justify-end gap-1.5">
+      <div className="flex justify-end gap-2 pt-1">
         <button
           type="button"
           onClick={onCancel}
-          className="px-2 py-1 rounded bg-white border border-slate-300 text-slate-600 font-bold"
+          className="px-3 py-1.5 rounded-lg bg-white border border-slate-300 text-slate-600 font-bold"
         >
           Batal
         </button>
         <button
           type="submit"
-          className="px-2.5 py-1 rounded bg-blue-600 hover:bg-blue-700 text-white font-bold"
+          className="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-bold"
         >
           Simpan ke Tabel
         </button>

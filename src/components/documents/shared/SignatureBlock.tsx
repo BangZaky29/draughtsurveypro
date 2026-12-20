@@ -8,19 +8,17 @@ interface SignatureBlockProps {
   onLeftNameChange: (val: string) => void;
   onLeftRoleChange?: (val: string) => void;
   leftStamped?: boolean;
+  leftShowSignature?: boolean;
   rightHeading: string;
   rightName: string;
   rightRole: string;
   onRightNameChange: (val: string) => void;
   onRightRoleChange?: (val: string) => void;
   rightStamped?: boolean;
+  rightShowSignature?: boolean;
   showStamp?: boolean;
   burhanudinSignaturePng?: string;
   compact?: boolean;
-}
-
-function isBurhanudinName(name: string): boolean {
-  return name.toUpperCase().includes('BURHANUDIN');
 }
 
 interface SignatoryColumnProps {
@@ -31,8 +29,9 @@ interface SignatoryColumnProps {
   onNameChange: (val: string) => void;
   onRoleChange?: (val: string) => void;
   stamped: boolean;
+  showSignature: boolean;
   showStamp: boolean;
-  burhanudinSignaturePng?: string;
+  signaturePng?: string;
   boxHeight: string;
 }
 
@@ -44,35 +43,35 @@ const SignatoryColumn: React.FC<SignatoryColumnProps> = ({
   onNameChange,
   onRoleChange,
   stamped,
+  showSignature,
   showStamp,
-  burhanudinSignaturePng,
+  signaturePng,
   boxHeight
 }) => {
-  const showPng = Boolean(burhanudinSignaturePng && isBurhanudinName(name));
+  const showPng = Boolean(signaturePng && showSignature);
+  const stampUrl = `${import.meta.env.BASE_URL}assets/logo-optimus.png`;
 
   return (
     <div className="flex flex-col items-center">
       <div className="font-bold uppercase tracking-wide text-slate-900">{heading}</div>
 
       {/*
-        AREA STEMPEL & TTD (Bisa disesuaikan posisinya di sini):
-        - Stempel: atur ukuran via `w-14 h-14` dan geser horizontal via `-translate-x-4`
-          (angka lebih besar = lebih ke kiri, mis. `-translate-x-6`; lebih kecil = lebih ke kanan, mis. `-translate-x-2`)
-        - TTD PNG: selalu di atas stempel (`z-10` vs `z-0`), atur ukuran via `max-h-14 max-w-[140px]`
-          dan geser horizontal via `translate-x-2` (`translate-x-0` untuk tepat di tengah)
+        AREA STEMPEL & TTD:
+        - Stempel berada di bawah (z-0), TTD PNG di atas (z-10)
+        - Mendukung multi-surveyor (tidak lagi terkunci hanya pada satu nama)
       */}
       <div className={`relative w-52 max-w-full flex items-center justify-center ${boxHeight}`}>
         {showStamp && stamped && (
           <img
-            src="/assets/logo-optimus.png"
-            alt="Stempel PT. Optimus Marine Indonesia"
+            src={stampUrl}
+            alt={`Stempel ${heading}`}
             className="absolute z-0 w-14 h-14 object-contain opacity-90 -translate-x-6 select-none pointer-events-none"
           />
         )}
         {showPng && (
           <img
-            src={burhanudinSignaturePng}
-            alt="TTD M. Burhanudin"
+            src={signaturePng}
+            alt={`TTD ${name || 'Surveyor'}`}
             className="relative z-10 max-h-14 max-w-[140px] object-contain translate-x-2 select-none pointer-events-none"
           />
         )}
@@ -106,12 +105,14 @@ export const SignatureBlock: React.FC<SignatureBlockProps> = ({
   onLeftNameChange,
   onLeftRoleChange,
   leftStamped = true,
+  leftShowSignature = true,
   rightHeading,
   rightName,
   rightRole,
   onRightNameChange,
   onRightRoleChange,
   rightStamped = false,
+  rightShowSignature = false,
   showStamp = true,
   burhanudinSignaturePng,
   compact = false
@@ -120,8 +121,9 @@ export const SignatureBlock: React.FC<SignatureBlockProps> = ({
 
   return (
     <div
-      className={`grid grid-cols-2 gap-8 print-break-inside-avoid text-center ${compact ? 'pt-3 text-[10px]' : 'pt-5 text-[11px]'
-        }`}
+      className={`grid grid-cols-2 gap-8 print-break-inside-avoid text-center ${
+        compact ? 'pt-3 text-[10px]' : 'pt-5 text-[11px]'
+      }`}
     >
       <SignatoryColumn
         heading={leftCompany}
@@ -131,8 +133,9 @@ export const SignatureBlock: React.FC<SignatureBlockProps> = ({
         onNameChange={onLeftNameChange}
         onRoleChange={onLeftRoleChange}
         stamped={leftStamped}
+        showSignature={leftShowSignature}
         showStamp={showStamp}
-        burhanudinSignaturePng={burhanudinSignaturePng}
+        signaturePng={burhanudinSignaturePng}
         boxHeight={boxHeight}
       />
 
@@ -148,8 +151,9 @@ export const SignatureBlock: React.FC<SignatureBlockProps> = ({
         onNameChange={onRightNameChange}
         onRoleChange={onRightRoleChange}
         stamped={rightStamped}
+        showSignature={rightShowSignature}
         showStamp={showStamp}
-        burhanudinSignaturePng={burhanudinSignaturePng}
+        signaturePng={burhanudinSignaturePng}
         boxHeight={boxHeight}
       />
     </div>

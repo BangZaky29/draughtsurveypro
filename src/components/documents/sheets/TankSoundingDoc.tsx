@@ -1,16 +1,46 @@
-import React from 'react';
-import { formatNum, getTankWeight, toNumber } from '../../../core/calculations';
+import React, { useMemo } from 'react';
+import { AlertTriangle } from 'lucide-react';
+import {
+  formatNum,
+  getCorrectedSounding,
+  getTankWeight,
+  hasTankSummaryMismatch,
+  pairTanksByIdentity,
+  toNumber,
+  type PairedTankRow
+} from '../../../core/calculations';
 import { createDefaultDocumentOverrides } from '../../../core/presets/demoVessels';
 import { useSurvey } from '../../../store/useSurveyStore';
-import type { TankEntry } from '../../../types/survey';
+import type { TankCategory, TankEntry } from '../../../types/survey';
 import { A4SheetWrapper } from '../shared/A4SheetWrapper';
-import { InlineText, InlineTextarea } from '../shared/InlineEditable';
+import { paginateRowsForA4, type A4PaginationConfig } from '../shared/a4Pagination';
+import { InlineNumber, InlineText, InlineTextarea } from '../shared/InlineEditable';
 import { LetterheadHeader } from '../shared/LetterheadHeader';
 import { SignatureBlock } from '../shared/SignatureBlock';
 
+const TANK_SOUNDING_PAGINATION: A4PaginationConfig = {
+  firstPageWithFooterMaxRows: 33,
+  firstPageMaxRows: 44,
+  nextPageWithFooterMaxRows: 44,
+  nextPageMaxRows: 54
+};
+
+type TankTableRowItem =
+  | { kind: 'paired'; key: string; paired: PairedTankRow }
+  | { kind: 'subtotal'; key: string; label: string; initVal: number; finVal: number }
+  | { kind: 'consumable'; key: string; label: string; initVal: number; finVal: number }
+  | { kind: 'grand_total'; key: string; initVal: number; finVal: number };
+
 export const TankSoundingDoc: React.FC = () => {
-  const { project, initialResult, finalResult, updateVessel, updateStage, updateDocumentSection } =
-    useSurvey();
+  const {
+    project,
+    initialResult,
+    finalResult,
+    updateVessel,
+    updateStage,
+    updateDocumentSection,
+    showToast
+  } = useSurvey();
 
   const docs =
     project.documents ?? createDefaultDocumentOverrides(project.operation, project.vessel.reportNumber);
@@ -24,13 +54,17 @@ export const TankSoundingDoc: React.FC = () => {
 
   const setTs = (patch: Partial<typeof ts>) => updateDocumentSection('tankSounding', patch);
 
-  // Pair initial and final tanks into Ballast, FWT/APT, and Consumables groups matching Excel template
-  const maxRows = Math.max(initStage.tanks.length, finalStage.tanks.length);
-  const paired = Array.from({ length: maxRows }, (_, idx) => ({
-    idx,
-    init: initStage.tanks[idx],
-    fin: finalStage.tanks[idx]
-  }));
+  const initMismatch = hasTankSummaryMismatch(initStage);
+  const finalMismatch = hasTankSummaryMismatch(finalStage);
+
+  const handleSyncToDetailed = () => {
+    if (initMismatch) updateStage(initStage.id, { deductibleMode: 'detailed' });
+    if (finalMismatch) updateStage(finalStage.id, { deductibleMode: 'detailed' });
+    showToast('Mode Tank Sounding (Detailed) diaktifkan agar total & rincian sinkron.', 'success');
+  };
+
+  // Pair initial and final tanks by identity (Name + Side + Category) instead of array index
+  const paired = pairTanksByIdentity(initStage.tanks, finalStage.tanks);
 
   const ballastRows = paired.filter(
     (p) => (p.init?.category ?? p.fin?.category) === 'ballast'
@@ -41,26 +75,123 @@ export const TankSoundingDoc: React.FC = () => {
     return cat !== 'ballast' && cat !== 'fw';
   });
 
+  // Count rows per consumable category so multiple tanks in the same category render individual weights
+  const consumableCatCount = consumableRows.reduce<Partial<Record<TankCategory, number>>>(
+    (acc, p) => {
+      const cat = p.init?.category ?? p.fin?.category;
+      if (cat) acc[cat] = (acc[cat] ?? 0) + 1;
+      return acc;
+    },
+    {}
+  );
+
+  // Build flat typed row sequence so multi-page A4 splitting handles any number of tanks cleanly
+  const allTableRows: TankTableRowItem[] = useMemo(() => {
+    const items: TankTableRowItem[] = [];
+    for (const p of ballastRows) {
+      items.push({ kind: 'paired', key: `bw_${p.key}`, paired: p });
+    }
+    items.push({
+      kind: 'subtotal',
+      key: 'sub_ballast',
+      label: 'TOTAL BALLAST',
+      initVal: initialResult?.liquids.bw ?? 0,
+      finVal: finalResult?.liquids.bw ?? 0
+    });
+
+    for (const p of fwRows) {
+      items.push({ kind: 'paired', key: `fw_${p.key}`, paired: p });
+    }
+    items.push({
+      kind: 'subtotal',
+      key: 'sub_fw',
+      label: 'TOTAL F.W.T',
+      initVal: initialResult?.liquids.fw ?? 0,
+      finVal: finalResult?.liquids.fw ?? 0
+    });
+
+    for (const p of consumableRows) {
+      const ref = p.init ?? p.fin;
+      if (!ref) continue;
+      const cat = ref.category;
+      const isMultiTankCategory = (consumableCatCount[cat] ?? 1) > 1;
+      const summaryLookup = (res: typeof initialResult) =>
+        cat === 'fo'
+          ? res?.liquids.fo ?? 0
+          : cat === 'do'
+          ? res?.liquids.do ?? 0
+          : cat === 'lo'
+          ? res?.liquids.lo ?? 0
+          : res?.liquids.others ?? 0;
+
+      const initCatVal =
+        initStage.deductibleMode === 'detailed' || isMultiTankCategory
+          ? p.init
+            ? getTankWeight(p.init)
+            : 0
+          : summaryLookup(initialResult);
+      const finCatVal =
+        finalStage.deductibleMode === 'detailed' || isMultiTankCategory
+          ? p.fin
+            ? getTankWeight(p.fin)
+            : 0
+          : summaryLookup(finalResult);
+
+      items.push({
+        kind: 'consumable',
+        key: `cons_${p.key}`,
+        label: `${ref.name}${isMultiTankCategory && ref.side !== 'C' ? ` (${ref.side})` : ''}`,
+        initVal: initCatVal,
+        finVal: finCatVal
+      });
+    }
+
+    items.push({
+      kind: 'grand_total',
+      key: 'total_deduction',
+      initVal: initialResult?.totalLiquids ?? 0,
+      finVal: finalResult?.totalLiquids ?? 0
+    });
+    return items;
+  }, [
+    ballastRows,
+    fwRows,
+    consumableRows,
+    consumableCatCount,
+    initStage.deductibleMode,
+    finalStage.deductibleMode,
+    initialResult,
+    finalResult
+  ]);
+
+  const pageChunks = useMemo(
+    () => paginateRowsForA4(allTableRows, TANK_SOUNDING_PAGINATION),
+    [allTableRows]
+  );
+
   const updateCell = (
     stageId: string,
     tanks: TankEntry[],
-    idx: number,
+    idx: number | undefined,
     patch: Partial<TankEntry>
   ) => {
+    if (idx === undefined) return;
     const next = tanks.map((t, i) => (i === idx ? { ...t, ...patch } : t));
     updateStage(stageId, { deductibleMode: 'detailed', tanks: next });
   };
 
-  const renderPairedRow = (p: { idx: number; init?: TankEntry; fin?: TankEntry }) => {
+  const renderPairedRow = (p: PairedTankRow, rowKey: string) => {
     const ref = p.init ?? p.fin;
     if (!ref) return null;
     const initQty = p.init ? getTankWeight(p.init) : 0;
     const finQty = p.fin ? getTankWeight(p.fin) : 0;
     const initHasVol = (p.init?.volume ?? 0) > 0;
     const finHasVol = (p.fin?.volume ?? 0) > 0;
+    const initSnd = p.init ? getCorrectedSounding(p.init) : 0;
+    const finSnd = p.fin ? getCorrectedSounding(p.fin) : 0;
 
     return (
-      <tr key={`${ref.name}_${ref.side}_${p.idx}`}>
+      <tr key={rowKey}>
         <td className="border border-slate-700 px-1.5 py-[1px] font-semibold text-left">
           {ref.name}
         </td>
@@ -69,8 +200,15 @@ export const TankSoundingDoc: React.FC = () => {
         </td>
 
         {/* INITIAL 4 COLS */}
-        <td className="border border-slate-700 px-1 py-[1px] text-right font-mono-num">
-          {p.init ? formatNum(p.init.sounding, 3) : '0.000'}
+        <td
+          className="border border-slate-700 px-1 py-[1px] text-right font-mono-num"
+          title={
+            p.init && p.init.trimCorr !== 0
+              ? `Raw ${formatNum(p.init.sounding, 3)} + TrimCorr ${formatNum(p.init.trimCorr, 3)}`
+              : undefined
+          }
+        >
+          {formatNum(initSnd, 3)}
         </td>
         <td
           className={`border border-slate-700 px-1 py-[1px] text-right font-mono-num ${
@@ -78,9 +216,15 @@ export const TankSoundingDoc: React.FC = () => {
           }`}
         >
           {p.init ? (
-            <EditableNumber
+            <InlineNumber
               value={p.init.volume}
-              onChange={(v) => updateCell(initStage.id, initStage.tanks, p.idx, { volume: v })}
+              decimals={3}
+              onChange={(v) =>
+                updateCell(initStage.id, initStage.tanks, p.initIndex, {
+                  volume: v === '' ? 0 : v
+                })
+              }
+              className="w-14 text-[9px]"
             />
           ) : (
             '0.000'
@@ -94,8 +238,15 @@ export const TankSoundingDoc: React.FC = () => {
         </td>
 
         {/* FINAL 4 COLS */}
-        <td className="border border-slate-700 px-1 py-[1px] text-right font-mono-num">
-          {p.fin ? formatNum(p.fin.sounding, 3) : '0.000'}
+        <td
+          className="border border-slate-700 px-1 py-[1px] text-right font-mono-num"
+          title={
+            p.fin && p.fin.trimCorr !== 0
+              ? `Raw ${formatNum(p.fin.sounding, 3)} + TrimCorr ${formatNum(p.fin.trimCorr, 3)}`
+              : undefined
+          }
+        >
+          {formatNum(finSnd, 3)}
         </td>
         <td
           className={`border border-slate-700 px-1 py-[1px] text-right font-mono-num ${
@@ -103,9 +254,15 @@ export const TankSoundingDoc: React.FC = () => {
           }`}
         >
           {p.fin ? (
-            <EditableNumber
+            <InlineNumber
               value={p.fin.volume}
-              onChange={(v) => updateCell(finalStage.id, finalStage.tanks, p.idx, { volume: v })}
+              decimals={3}
+              onChange={(v) =>
+                updateCell(finalStage.id, finalStage.tanks, p.finIndex, {
+                  volume: v === '' ? 0 : v
+                })
+              }
+              className="w-14 text-[9px]"
             />
           ) : (
             '0.000'
@@ -121,62 +278,141 @@ export const TankSoundingDoc: React.FC = () => {
     );
   };
 
-  return (
-    <A4SheetWrapper>
-      <LetterheadHeader companyName={project.vessel.surveyCompany} />
+  const renderTableRow = (item: TankTableRowItem) => {
+    switch (item.kind) {
+      case 'paired':
+        return renderPairedRow(item.paired, item.key);
+      case 'subtotal':
+        return (
+          <tr key={item.key} className="bg-slate-100 font-extrabold">
+            <td className="border border-slate-700 px-1.5 py-0.5" colSpan={2}>
+              {item.label}
+            </td>
+            <td className="border border-slate-700 px-1.5 py-0.5 text-right font-mono-num" colSpan={4}>
+              {formatNum(item.initVal, 3)}
+            </td>
+            <td className="border border-slate-700 px-1.5 py-0.5 text-right font-mono-num" colSpan={4}>
+              {formatNum(item.finVal, 3)}
+            </td>
+          </tr>
+        );
+      case 'consumable':
+        return (
+          <tr key={item.key}>
+            <td className="border border-slate-700 px-1.5 py-0.5 font-bold uppercase" colSpan={2}>
+              {item.label}
+            </td>
+            <td
+              className="border border-slate-700 px-1.5 py-0.5 text-right font-mono-num font-semibold"
+              colSpan={4}
+            >
+              {formatNum(item.initVal, 3)}
+            </td>
+            <td
+              className="border border-slate-700 px-1.5 py-0.5 text-right font-mono-num font-semibold"
+              colSpan={4}
+            >
+              {formatNum(item.finVal, 3)}
+            </td>
+          </tr>
+        );
+      case 'grand_total':
+        return (
+          <tr key={item.key} className="bg-slate-900 text-white font-extrabold">
+            <td className="border border-slate-700 px-1.5 py-1" colSpan={2}>
+              TOTAL DEDUCTION (MT)
+            </td>
+            <td className="border border-slate-700 px-1.5 py-1 text-right font-mono-num" colSpan={4}>
+              {formatNum(item.initVal, dec)}
+            </td>
+            <td className="border border-slate-700 px-1.5 py-1 text-right font-mono-num" colSpan={4}>
+              {formatNum(item.finVal, dec)}
+            </td>
+          </tr>
+        );
+    }
+  };
 
-      <div className="space-y-1.5 text-[9.5px] text-slate-900">
-        {/* Title */}
-        <div className="text-center pb-0.5">
-          <InlineText
-            value={ts.title}
-            onChange={(v) => setTs({ title: v })}
-            align="center"
-            className="text-sm font-extrabold uppercase tracking-wider underline underline-offset-4 w-64"
-          />
-        </div>
+  const sheets = pageChunks.map((chunk) => (
+    <div key={chunk.pageNumber} className="space-y-1.5 text-[9.5px] text-slate-900">
+      {chunk.isFirstPage && (
+        <>
+          <LetterheadHeader companyName={project.vessel.surveyCompany} />
 
-        {/* Metadata Particulars */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-0.5 text-[9.5px]">
-          <MetaPair
-            label="REPORT NUMBER"
-            value={project.vessel.reportNumber}
-            onChange={(v) => updateVessel({ reportNumber: v })}
-            mono
-          />
-          <MetaPair
-            label="APPLICANT"
-            value={project.vessel.applicant}
-            onChange={(v) => updateVessel({ applicant: v })}
-          />
-          <MetaPair
-            label="NAME OF VESSEL"
-            value={project.vessel.vesselName}
-            onChange={(v) => updateVessel({ vesselName: v })}
-            bold
-          />
-          <MetaPair
-            label={project.operation === 'loading' ? 'LOADING PORT' : 'DISCHARGE PORT'}
-            value={project.vessel.loadingPort}
-            onChange={(v) => updateVessel({ loadingPort: v })}
-          />
-          <MetaPair
-            label="KIND OF CARGO"
-            value={project.vessel.cargoKind}
-            onChange={(v) => updateVessel({ cargoKind: v })}
-          />
-          <div className="grid grid-cols-[105px_8px_1fr] items-center">
-            <span className="font-bold">B/L QUANTITY</span>
-            <span>:</span>
-            <span className="font-mono-num font-bold">
-              {toNumber(project.targetQty) > 0
-                ? `${formatNum(toNumber(project.targetQty), dec)} MT`
-                : '-'}
-            </span>
+          {(initMismatch || finalMismatch) && (
+            <div className="no-print flex flex-wrap items-center justify-between gap-2 p-2 rounded-lg bg-amber-50 border border-amber-300 text-amber-950 text-[11px]">
+              <div className="flex items-center gap-1.5 font-semibold">
+                <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0" />
+                <span>
+                  Perhatian: Total di mode <strong>Summary</strong> ({initMismatch ? 'Initial' : ''}
+                  {initMismatch && finalMismatch ? ' & ' : ''}
+                  {finalMismatch ? 'Final' : ''}) berbeda dari rincian baris Tank Sounding di bawah.
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={handleSyncToDetailed}
+                className="px-2.5 py-1 rounded bg-amber-700 hover:bg-amber-800 text-white text-[10px] font-bold"
+              >
+                Sinkronkan ke Total Tank Sounding
+              </button>
+            </div>
+          )}
+
+          {/* Title */}
+          <div className="text-center pb-0.5">
+            <InlineText
+              value={ts.title}
+              onChange={(v) => setTs({ title: v })}
+              align="center"
+              className="text-sm font-extrabold uppercase tracking-wider underline underline-offset-4 w-64"
+            />
           </div>
-        </div>
 
-        {/* Excel-Matched Side-by-Side Tank Sounding Table */}
+          {/* Metadata Particulars */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-0.5 text-[9.5px]">
+            <MetaPair
+              label="REPORT NUMBER"
+              value={project.vessel.reportNumber}
+              onChange={(v) => updateVessel({ reportNumber: v })}
+              mono
+            />
+            <MetaPair
+              label="APPLICANT"
+              value={project.vessel.applicant}
+              onChange={(v) => updateVessel({ applicant: v })}
+            />
+            <MetaPair
+              label="NAME OF VESSEL"
+              value={project.vessel.vesselName}
+              onChange={(v) => updateVessel({ vesselName: v })}
+              bold
+            />
+            <MetaPair
+              label={project.operation === 'loading' ? 'LOADING PORT' : 'DISCHARGE PORT'}
+              value={project.vessel.loadingPort}
+              onChange={(v) => updateVessel({ loadingPort: v })}
+            />
+            <MetaPair
+              label="KIND OF CARGO"
+              value={project.vessel.cargoKind}
+              onChange={(v) => updateVessel({ cargoKind: v })}
+            />
+            <div className="grid grid-cols-[105px_8px_1fr] items-center">
+              <span className="font-bold">B/L QUANTITY</span>
+              <span>:</span>
+              <span className="font-mono-num font-bold">
+                {toNumber(project.targetQty) > 0
+                  ? `${formatNum(toNumber(project.targetQty), dec)} MT`
+                  : '-'}
+              </span>
+            </div>
+          </div>
+        </>
+      )}
+
+      {/* Excel-Matched Side-by-Side Tank Sounding Table (with repeated thead on continuation sheets) */}
+      {chunk.showTable && (
         <table className="w-full border-collapse border border-slate-700 text-[9px]">
           <thead>
             <tr className="bg-slate-100 font-bold text-center">
@@ -221,122 +457,47 @@ export const TankSoundingDoc: React.FC = () => {
               <th className="border border-slate-700 py-0.5 px-1">QUANTITY</th>
             </tr>
           </thead>
-          <tbody>
-            {ballastRows.map(renderPairedRow)}
-            <tr className="bg-slate-100 font-extrabold">
-              <td className="border border-slate-700 px-1.5 py-0.5" colSpan={2}>
-                TOTAL BALLAST
-              </td>
-              <td className="border border-slate-700 px-1.5 py-0.5 text-right font-mono-num" colSpan={4}>
-                {formatNum(initialResult?.liquids.bw ?? 0, 3)}
-              </td>
-              <td className="border border-slate-700 px-1.5 py-0.5 text-right font-mono-num" colSpan={4}>
-                {formatNum(finalResult?.liquids.bw ?? 0, 3)}
-              </td>
-            </tr>
-
-            {fwRows.map(renderPairedRow)}
-            <tr className="bg-slate-100 font-extrabold">
-              <td className="border border-slate-700 px-1.5 py-0.5" colSpan={2}>
-                TOTAL F.W.T
-              </td>
-              <td className="border border-slate-700 px-1.5 py-0.5 text-right font-mono-num" colSpan={4}>
-                {formatNum(initialResult?.liquids.fw ?? 0, 3)}
-              </td>
-              <td className="border border-slate-700 px-1.5 py-0.5 text-right font-mono-num" colSpan={4}>
-                {formatNum(finalResult?.liquids.fw ?? 0, 3)}
-              </td>
-            </tr>
-
-            {consumableRows.map((p) => {
-              const ref = p.init ?? p.fin;
-              if (!ref) return null;
-              const cat = ref.category;
-              const initCatVal =
-                cat === 'fo'
-                  ? initialResult?.liquids.fo ?? 0
-                  : cat === 'do'
-                  ? initialResult?.liquids.do ?? 0
-                  : cat === 'lo'
-                  ? initialResult?.liquids.lo ?? 0
-                  : initialResult?.liquids.others ?? 0;
-              const finCatVal =
-                cat === 'fo'
-                  ? finalResult?.liquids.fo ?? 0
-                  : cat === 'do'
-                  ? finalResult?.liquids.do ?? 0
-                  : cat === 'lo'
-                  ? finalResult?.liquids.lo ?? 0
-                  : finalResult?.liquids.others ?? 0;
-
-              return (
-                <tr key={`cons_${ref.name}_${p.idx}`}>
-                  <td className="border border-slate-700 px-1.5 py-0.5 font-bold uppercase" colSpan={2}>
-                    {ref.name}
-                  </td>
-                  <td
-                    className="border border-slate-700 px-1.5 py-0.5 text-right font-mono-num font-semibold"
-                    colSpan={4}
-                  >
-                    {formatNum(initCatVal, 3)}
-                  </td>
-                  <td
-                    className="border border-slate-700 px-1.5 py-0.5 text-right font-mono-num font-semibold"
-                    colSpan={4}
-                  >
-                    {formatNum(finCatVal, 3)}
-                  </td>
-                </tr>
-              );
-            })}
-
-            <tr className="bg-slate-900 text-white font-extrabold">
-              <td className="border border-slate-700 px-1.5 py-1" colSpan={2}>
-                TOTAL DEDUCTION (MT)
-              </td>
-              <td className="border border-slate-700 px-1.5 py-1 text-right font-mono-num" colSpan={4}>
-                {formatNum(initialResult?.totalLiquids ?? 0, dec)}
-              </td>
-              <td className="border border-slate-700 px-1.5 py-1 text-right font-mono-num" colSpan={4}>
-                {formatNum(finalResult?.totalLiquids ?? 0, dec)}
-              </td>
-            </tr>
-          </tbody>
+          <tbody>{chunk.rows.map(renderTableRow)}</tbody>
         </table>
+      )}
 
-        {/* Cargo Hold Inspection / Remarks */}
-        <div className="border border-slate-500 rounded px-2 py-1 space-y-0.5 text-[9px]">
-          <InlineText
-            value={ts.holdInspectionTitle}
-            onChange={(v) => setTs({ holdInspectionTitle: v })}
-            className="font-bold uppercase w-full text-[9px]"
-          />
-          <InlineTextarea
-            value={ts.holdInspectionNote}
-            onChange={(v) => setTs({ holdInspectionNote: v })}
-            rows={2}
-            className="text-[9px] leading-snug"
+      {/* Cargo Hold Inspection Remarks & Signatures on Final Sheet */}
+      {chunk.showFooter && (
+        <div className="space-y-1.5">
+          <div className="print-break-inside-avoid border border-slate-500 rounded px-2 py-1 space-y-0.5 text-[9px]">
+            <InlineText
+              value={ts.holdInspectionTitle}
+              onChange={(v) => setTs({ holdInspectionTitle: v })}
+              className="font-bold uppercase w-full text-[9px]"
+            />
+            <InlineTextarea
+              value={ts.holdInspectionNote}
+              onChange={(v) => setTs({ holdInspectionNote: v })}
+              rows={2}
+              className="text-[9px] leading-snug"
+            />
+          </div>
+
+          <SignatureBlock
+            leftCompany={project.vessel.surveyCompany || 'PT. OPTIMUS MARINE INDONESIA'}
+            leftName={ts.surveyorName}
+            leftRole="Attending Surveyor"
+            onLeftNameChange={(v) => setTs({ surveyorName: v })}
+            leftStamped
+            rightHeading="VESSEL REPRESENTATIVE"
+            rightName={ts.chiefOfficerName}
+            rightRole="Chief Officer"
+            onRightNameChange={(v) => setTs({ chiefOfficerName: v })}
+            showStamp={docs.showStamp}
+            burhanudinSignaturePng={docs.burhanudinSignaturePng}
+            compact
           />
         </div>
+      )}
+    </div>
+  ));
 
-        {/* Signatures */}
-        <SignatureBlock
-          leftCompany={project.vessel.surveyCompany || 'PT. OPTIMUS MARINE INDONESIA'}
-          leftName={ts.surveyorName}
-          leftRole="Attending Surveyor"
-          onLeftNameChange={(v) => setTs({ surveyorName: v })}
-          leftStamped
-          rightHeading="VESSEL REPRESENTATIVE"
-          rightName={ts.chiefOfficerName}
-          rightRole="Chief Officer"
-          onRightNameChange={(v) => setTs({ chiefOfficerName: v })}
-          showStamp={docs.showStamp}
-          burhanudinSignaturePng={docs.burhanudinSignaturePng}
-          compact
-        />
-      </div>
-    </A4SheetWrapper>
-  );
+  return <A4SheetWrapper pages={sheets} />;
 };
 
 const MetaPair: React.FC<{
@@ -357,18 +518,4 @@ const MetaPair: React.FC<{
       }`}
     />
   </div>
-);
-
-const EditableNumber: React.FC<{ value: number; onChange: (v: number) => void }> = ({
-  value,
-  onChange
-}) => (
-  <input
-    type="number"
-    step="0.001"
-    value={value || ''}
-    placeholder="0.000"
-    onChange={(e) => onChange(Number.parseFloat(e.target.value) || 0)}
-    className="w-14 text-right bg-transparent focus:bg-white focus:outline-none font-mono-num text-[9px]"
-  />
 );

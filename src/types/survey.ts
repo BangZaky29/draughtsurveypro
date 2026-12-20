@@ -1,6 +1,6 @@
 export type SurveyOperation = 'loading' | 'discharging';
 
-export type LcfConvention = 'aft_pos' | 'fwd_pos';
+export type LcfConvention = 'aft_pos' | 'fwd_pos' | 'from_ap' | 'from_fp';
 
 export type RoundingMode = 'statement' | 'round' | 'ceil' | 'floor';
 
@@ -16,6 +16,14 @@ export interface HydroRow {
   tpc: number;
   mtc: number;
   lcf: number;
+}
+
+export interface HydroRowUpsert {
+  draft: number;
+  displ?: number;
+  tpc?: number;
+  mtc?: number;
+  lcf?: number;
 }
 
 export interface HydroAnomaly {
@@ -57,6 +65,7 @@ export interface VesselParticulars {
   distFp: number;
   distAp: number;
   dam: number;
+  keelThickness?: number;
   lcfConvention: LcfConvention;
   standardDensity: number;
 }
@@ -127,13 +136,23 @@ export interface StageResult {
   dM: number;
   mom: number;
   deflection: number;
+  keelThickness: number;
+  qMeanRaw: number;
   qMean: number;
+  listFwd: number;
+  listMid: number;
+  listAft: number;
+  maxList: number;
   displ: number;
   tpc: number;
   lcfRaw: number;
+  lcfEffective: number;
+  lcfWarning: string | null;
   mtc1: number;
   mtc2: number;
   dMtc: number;
+  mtcSpanUsed: number;
+  mtcOutOfRange: boolean;
   hydroMain: HydroInterpolationResult;
   hydroMtc1: HydroInterpolationResult;
   hydroMtc2: HydroInterpolationResult;

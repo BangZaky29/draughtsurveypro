@@ -33,15 +33,231 @@
   scrollbar-width: none;
 }
 
-/* A4 Paper Surface */
+/* Keep keyboard-focused cells comfortably clear of sticky KPI header & mobile bottom nav */
+[data-nav-scope] input,
+[data-nav-scope] select,
+[data-nav-scope] textarea {
+  scroll-margin-top: 9rem;
+  scroll-margin-bottom: 6rem;
+}
+
+/* A4 Paper Surface — ALWAYS pure light paper, isolated from Dark Mode */
 .a4-paper {
   width: 210mm;
   min-height: 297mm;
-  background: #ffffff;
-  color: #0f172a;
+  background: #ffffff !important;
+  color: #0f172a !important;
+  color-scheme: light !important;
   box-sizing: border-box;
   padding: 9mm 11mm;
   border: 0;
+}
+
+/* ==========================================================================
+   CENTRALIZED SEMANTIC DARK MODE LAYER (Driven by src/theme/darkMode.ts)
+   Applies automatically across all UI components while strictly isolating
+   official A4 print sheets (.a4-paper) and @media print.
+   ========================================================================== */
+html.dark {
+  --dm-canvas: #070d19;
+  --dm-surface: #0f172a;
+  --dm-subtle: #162033;
+  --dm-elevated: #1e293b;
+  --dm-input: #0b1324;
+  --dm-border: #273549;
+  --dm-border-strong: #3b4c66;
+  --dm-text-primary: #f1f5f9;
+  --dm-text-secondary: #cbd5e1;
+  --dm-text-muted: #94a3b8;
+}
+
+html.dark body {
+  background-color: var(--dm-canvas);
+  color: var(--dm-text-primary);
+}
+
+/* App & Card Surfaces (excluding A4 paper and its children) */
+html.dark .bg-slate-50:not(.a4-paper):not(.a4-paper *),
+html.dark .bg-slate-50\/50:not(.a4-paper):not(.a4-paper *),
+html.dark .bg-slate-50\/60:not(.a4-paper):not(.a4-paper *),
+html.dark .bg-slate-50\/70:not(.a4-paper):not(.a4-paper *) {
+  background-color: var(--dm-subtle);
+}
+
+html.dark .min-h-screen.bg-slate-50 {
+  background-color: var(--dm-canvas);
+}
+
+html.dark .bg-white:not(.a4-paper):not(.a4-paper *) {
+  background-color: var(--dm-surface);
+}
+
+html.dark .bg-slate-100:not(.a4-paper):not(.a4-paper *),
+html.dark .bg-slate-100\/70:not(.a4-paper):not(.a4-paper *),
+html.dark .bg-slate-200:not(.a4-paper):not(.a4-paper *),
+html.dark .bg-slate-200\/70:not(.a4-paper):not(.a4-paper *) {
+  background-color: var(--dm-elevated);
+}
+
+/* Distinct elevated look for primary dark buttons & KPI hero cards in dark mode */
+html.dark button.bg-slate-900:not(.a4-paper *) {
+  background-color: #2563eb;
+  border-color: #3b82f6;
+}
+
+html.dark button.bg-slate-900:not(.a4-paper *):hover {
+  background-color: #1d4ed8;
+}
+
+html.dark div.bg-slate-900:not(.a4-paper *),
+html.dark header.bg-slate-900 {
+  background-color: #0b1324;
+  border-color: var(--dm-border);
+}
+
+/* Borders & Dividers */
+html.dark .border-slate-100:not(.a4-paper):not(.a4-paper *),
+html.dark .border-slate-200:not(.a4-paper):not(.a4-paper *) {
+  border-color: var(--dm-border);
+}
+
+html.dark .border-slate-300:not(.a4-paper):not(.a4-paper *) {
+  border-color: var(--dm-border-strong);
+}
+
+html.dark .divide-slate-100:not(.a4-paper *) > :not([hidden]) ~ :not([hidden]),
+html.dark .divide-slate-200:not(.a4-paper *) > :not([hidden]) ~ :not([hidden]) {
+  border-color: var(--dm-border);
+}
+
+/* Typography Contrast */
+html.dark .text-slate-900:not(.a4-paper):not(.a4-paper *) {
+  color: var(--dm-text-primary);
+}
+
+html.dark .text-slate-800:not(.a4-paper):not(.a4-paper *),
+html.dark .text-slate-700:not(.a4-paper):not(.a4-paper *) {
+  color: var(--dm-text-secondary);
+}
+
+html.dark .text-slate-600:not(.a4-paper):not(.a4-paper *),
+html.dark .text-slate-500:not(.a4-paper):not(.a4-paper *) {
+  color: var(--dm-text-muted);
+}
+
+/* Hover States */
+html.dark .hover\:bg-slate-50:not(.a4-paper *):hover,
+html.dark .hover\:bg-slate-50\/70:not(.a4-paper *):hover,
+html.dark .hover\:bg-slate-100:not(.a4-paper *):hover,
+html.dark .hover\:bg-slate-100\/70:not(.a4-paper *):hover,
+html.dark .hover\:bg-slate-200:not(.a4-paper *):hover {
+  background-color: #263449;
+}
+
+/* Form Controls (outside A4 paper) */
+html.dark input:not(.a4-paper *):not([type='checkbox']):not([type='radio']),
+html.dark select:not(.a4-paper *),
+html.dark textarea:not(.a4-paper *) {
+  background-color: var(--dm-input);
+  color: var(--dm-text-primary);
+  border-color: var(--dm-border-strong);
+}
+
+html.dark input:not(.a4-paper *):disabled,
+html.dark select:not(.a4-paper *):disabled,
+html.dark textarea:not(.a4-paper *):disabled {
+  background-color: var(--dm-elevated);
+  color: var(--dm-text-muted);
+  border-color: var(--dm-border);
+}
+
+html.dark input:not(.a4-paper *)::placeholder,
+html.dark textarea:not(.a4-paper *)::placeholder {
+  color: #64748b;
+}
+
+/* Tinted Semantic Cards, Alerts & Status Badges (outside A4 paper) */
+html.dark .bg-blue-50:not(.a4-paper *),
+html.dark .bg-blue-50\/30:not(.a4-paper *),
+html.dark .bg-blue-50\/40:not(.a4-paper *),
+html.dark .bg-blue-50\/50:not(.a4-paper *),
+html.dark .bg-blue-50\/70:not(.a4-paper *),
+html.dark .bg-blue-50\/80:not(.a4-paper *) {
+  background-color: rgba(30, 58, 138, 0.34);
+}
+html.dark .hover\:bg-blue-50\/70:not(.a4-paper *):hover,
+html.dark .hover\:bg-blue-100:not(.a4-paper *):hover {
+  background-color: rgba(30, 64, 175, 0.48);
+}
+html.dark .border-blue-200:not(.a4-paper *),
+html.dark .border-blue-300:not(.a4-paper *) {
+  border-color: rgba(59, 130, 246, 0.42);
+}
+html.dark .text-blue-700:not(.a4-paper *),
+html.dark .text-blue-800:not(.a4-paper *),
+html.dark .text-blue-900:not(.a4-paper *),
+html.dark .text-blue-950:not(.a4-paper *) {
+  color: #93c5fd;
+}
+
+html.dark .bg-emerald-50:not(.a4-paper *) {
+  background-color: rgba(6, 78, 59, 0.36);
+}
+html.dark .border-emerald-200:not(.a4-paper *) {
+  border-color: rgba(16, 185, 129, 0.42);
+}
+html.dark .text-emerald-700:not(.a4-paper *),
+html.dark .text-emerald-800:not(.a4-paper *),
+html.dark .text-emerald-900:not(.a4-paper *) {
+  color: #6ee7b7;
+}
+
+html.dark .bg-amber-50:not(.a4-paper *),
+html.dark .bg-amber-50\/60:not(.a4-paper *),
+html.dark .bg-amber-100:not(.a4-paper *) {
+  background-color: rgba(120, 53, 15, 0.36);
+}
+html.dark .hover\:bg-amber-100:not(.a4-paper *):hover {
+  background-color: rgba(146, 64, 14, 0.5);
+}
+html.dark .border-amber-200:not(.a4-paper *),
+html.dark .border-amber-300:not(.a4-paper *) {
+  border-color: rgba(245, 158, 11, 0.45);
+}
+html.dark .text-amber-700:not(.a4-paper *),
+html.dark .text-amber-800:not(.a4-paper *),
+html.dark .text-amber-900:not(.a4-paper *),
+html.dark .text-amber-950:not(.a4-paper *) {
+  color: #fcd34d;
+}
+
+html.dark .bg-rose-50:not(.a4-paper *) {
+  background-color: rgba(136, 19, 55, 0.36);
+}
+html.dark .hover\:bg-rose-100:not(.a4-paper *):hover {
+  background-color: rgba(159, 18, 57, 0.5);
+}
+html.dark .border-rose-200:not(.a4-paper *),
+html.dark .border-rose-300:not(.a4-paper *) {
+  border-color: rgba(244, 63, 94, 0.45);
+}
+html.dark .text-rose-700:not(.a4-paper *),
+html.dark .text-rose-900:not(.a4-paper *) {
+  color: #fda4af;
+}
+
+html.dark .ring-white:not(.a4-paper *) {
+  --tw-ring-color: var(--dm-surface);
+}
+
+/* Studio dark backdrop around isolated pure-white A4 sheet stack on screen */
+html.dark .a4-outer-wrap {
+  background-color: #0b1220;
+  border-color: #1e293b;
+}
+
+html.dark .a4-paper {
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.65);
 }
 
 @media print {
@@ -56,10 +272,13 @@
   }
 
   html,
+  html.dark,
   body,
+  html.dark body,
   #root {
     background: #ffffff !important;
     color: #000000 !important;
+    color-scheme: light !important;
     margin: 0 !important;
     padding: 0 !important;
     border: 0 !important;
@@ -93,6 +312,13 @@
     margin: 0 !important;
   }
 
+  .a4-sheet-stack {
+    display: block !important;
+    width: 100% !important;
+    gap: 0 !important;
+    transform: none !important;
+  }
+
   .a4-paper {
     width: 100% !important;
     min-height: auto !important;
@@ -115,7 +341,21 @@
     page-break-after: auto;
   }
 
+  .a4-page-divider {
+    display: none !important;
+  }
+
+  .a4-paper thead {
+    display: table-header-group;
+  }
+
+  .a4-paper tr {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
   .print-break-inside-avoid {
     break-inside: avoid;
+    page-break-inside: avoid;
   }
 }

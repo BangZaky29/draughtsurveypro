@@ -124,7 +124,7 @@ export const DraftStatementDoc: React.FC = () => {
                   value={initStage.date}
                   onChange={(v) => updateStage(initStage.id, { date: v })}
                   align="center"
-                  className="w-full font-mono-num text-[9.5px] font-bold"
+                  className="w-full font-mono-num text-[9px] font-bold whitespace-nowrap"
                 />
               </th>
               <th className="border border-slate-700 px-1 py-0.5 text-center font-mono-num">
@@ -132,7 +132,7 @@ export const DraftStatementDoc: React.FC = () => {
                   value={initStage.timeRange}
                   onChange={(v) => updateStage(initStage.id, { timeRange: v })}
                   align="center"
-                  className="w-full font-mono-num text-[9.5px] font-bold"
+                  className="w-full font-mono-num text-[9px] font-bold whitespace-nowrap"
                 />
               </th>
               <th className="border border-slate-700 px-1 py-0.5 text-center font-mono-num" colSpan={2}>
@@ -140,7 +140,7 @@ export const DraftStatementDoc: React.FC = () => {
                   value={finalStage.date}
                   onChange={(v) => updateStage(finalStage.id, { date: v })}
                   align="center"
-                  className="w-full font-mono-num text-[9.5px] font-bold"
+                  className="w-full font-mono-num text-[9px] font-bold whitespace-nowrap"
                 />
               </th>
               <th className="border border-slate-700 px-1 py-0.5 text-center font-mono-num">
@@ -148,7 +148,7 @@ export const DraftStatementDoc: React.FC = () => {
                   value={finalStage.timeRange}
                   onChange={(v) => updateStage(finalStage.id, { timeRange: v })}
                   align="center"
-                  className="w-full font-mono-num text-[9.5px] font-bold"
+                  className="w-full font-mono-num text-[9px] font-bold whitespace-nowrap"
                 />
               </th>
             </tr>
@@ -165,12 +165,12 @@ export const DraftStatementDoc: React.FC = () => {
             </tr>
             <tr className="bg-slate-50 font-bold text-center text-[9px]">
               <th className="border border-slate-700 px-2 py-0.5 text-left">Description</th>
-              <th className="border border-slate-700 px-1 py-0.5 w-16">PORT</th>
-              <th className="border border-slate-700 px-1 py-0.5 w-16">STBD</th>
-              <th className="border border-slate-700 px-1 py-0.5 w-20">MEAN</th>
-              <th className="border border-slate-700 px-1 py-0.5 w-16">PORT</th>
-              <th className="border border-slate-700 px-1 py-0.5 w-16">STBD</th>
-              <th className="border border-slate-700 px-1 py-0.5 w-20">MEAN</th>
+              <th className="border border-slate-700 px-1 py-0.5 w-14">PORT</th>
+              <th className="border border-slate-700 px-1 py-0.5 w-14">STBD</th>
+              <th className="border border-slate-700 px-1 py-0.5 w-24">MEAN</th>
+              <th className="border border-slate-700 px-1 py-0.5 w-14">PORT</th>
+              <th className="border border-slate-700 px-1 py-0.5 w-14">STBD</th>
+              <th className="border border-slate-700 px-1 py-0.5 w-24">MEAN</th>
             </tr>
           </thead>
           <tbody className="font-mono-num">
@@ -248,7 +248,11 @@ export const DraftStatementDoc: React.FC = () => {
               fm={formatNum(finalResult?.mom ?? 0, 5)}
             />
             <SingleMeanRow
-              label="Draft Corrected for Sagging & Hogging (dMf)"
+              label={
+                (project.vessel.keelThickness ?? 0) > 0
+                  ? `Draft Corrected for Sagging/Hogging & Keel (-${formatNum(project.vessel.keelThickness ?? 0, 3)} m)`
+                  : 'Draft Corrected for Sagging & Hogging (dMf)'
+              }
               im={formatNum(initialResult?.qMean ?? 0, 6)}
               fm={formatNum(finalResult?.qMean ?? 0, 6)}
               highlight

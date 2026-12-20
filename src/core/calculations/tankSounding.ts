@@ -1,4 +1,13 @@
-import type { SummaryLiquids, TankCategory, TankEntry } from '../../types/survey';
+import type { StageInput, SummaryLiquids, TankCategory, TankEntry } from '../../types/survey';
+
+/**
+ * Compute corrected sounding (sounding + trim correction) in meters.
+ */
+export function getCorrectedSounding(tank: TankEntry): number {
+  const snd = Number.isFinite(tank.sounding) ? tank.sounding : 0;
+  const corr = Number.isFinite(tank.trimCorr) ? tank.trimCorr : 0;
+  return snd + corr;
+}
 
 /**
  * Compute individual tank weight (MT) from volume * density, or fallback to manualWeight.
@@ -10,6 +19,75 @@ export function getTankWeight(tank: TankEntry): number {
   const vol = Number.isFinite(tank.volume) ? tank.volume : 0;
   const dens = Number.isFinite(tank.density) ? tank.density : 1;
   return vol * dens;
+}
+
+/**
+ * Pair Initial and Final tank lists by composite identity (Name + Side + Category + occurrence)
+ * instead of array index, so adding or removing a tank in one stage never misaligns other rows.
+ */
+export interface PairedTankRow {
+  key: string;
+  init?: TankEntry;
+  initIndex?: number;
+  fin?: TankEntry;
+  finIndex?: number;
+}
+
+export function pairTanksByIdentity(
+  initTanks: TankEntry[],
+  finalTanks: TankEntry[]
+): PairedTankRow[] {
+  const makeKeys = (list: TankEntry[]) => {
+    const counts = new Map<string, number>();
+    return list.map((tank, index) => {
+      const base = `${tank.name.trim().toUpperCase()}__${tank.side}__${tank.category}`;
+      const occ = (counts.get(base) ?? 0) + 1;
+      counts.set(base, occ);
+      return { key: `${base}__${occ}`, tank, index };
+    });
+  };
+
+  const initKeyed = makeKeys(initTanks);
+  const finKeyed = makeKeys(finalTanks);
+  const finByKey = new Map(finKeyed.map((item) => [item.key, item]));
+  const usedFinKeys = new Set<string>();
+
+  const paired: PairedTankRow[] = [];
+  for (const item of initKeyed) {
+    const match = finByKey.get(item.key);
+    if (match) {
+      usedFinKeys.add(item.key);
+    }
+    paired.push({
+      key: item.key,
+      init: item.tank,
+      initIndex: item.index,
+      fin: match?.tank,
+      finIndex: match?.index
+    });
+  }
+
+  for (const item of finKeyed) {
+    if (usedFinKeys.has(item.key)) continue;
+    paired.push({
+      key: item.key,
+      fin: item.tank,
+      finIndex: item.index
+    });
+  }
+
+  return paired;
+}
+
+/**
+ * Returns true if a stage is in `summary` mode AND its summary liquid totals diverge
+ * from its detailed Tank Sounding table by more than 0.001 MT.
+ */
+export function hasTankSummaryMismatch(stage: StageInput): boolean {
+  if (stage.deductibleMode !== 'summary') return false;
+  const tankTotals = aggregateTanksByCategory(stage.tanks);
+  const keys: Array<keyof SummaryLiquids> = ['bw', 'fw', 'fo', 'do', 'lo', 'others'];
+  return keys.some((k) => Math.abs((stage.summaryLiquids[k] || 0) - tankTotals[k]) > 0.0015);
 }
 
 /**

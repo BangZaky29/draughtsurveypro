@@ -8,6 +8,28 @@ interface BurhanudinSignatureModalProps {
   onClose: () => void;
 }
 
+/**
+ * Resize and compress a signature canvas or image to max 420×160 PNG (~10–30 KB)
+ * so localStorage never hits the 5 MB browser quota.
+ */
+function compressCanvasToPng(source: HTMLCanvasElement | HTMLImageElement, maxW = 420, maxH = 160): string {
+  const srcW = source instanceof HTMLCanvasElement ? source.width : source.naturalWidth || source.width;
+  const srcH = source instanceof HTMLCanvasElement ? source.height : source.naturalHeight || source.height;
+  const scale = Math.min(1, maxW / Math.max(1, srcW), maxH / Math.max(1, srcH));
+  const targetW = Math.max(1, Math.round(srcW * scale));
+  const targetH = Math.max(1, Math.round(srcH * scale));
+
+  const out = document.createElement('canvas');
+  out.width = targetW;
+  out.height = targetH;
+  const ctx = out.getContext('2d');
+  if (ctx) {
+    ctx.clearRect(0, 0, targetW, targetH);
+    ctx.drawImage(source, 0, 0, targetW, targetH);
+  }
+  return out.toDataURL('image/png');
+}
+
 export const BurhanudinSignatureModal: React.FC<BurhanudinSignatureModalProps> = ({
   open,
   onClose
@@ -24,6 +46,8 @@ export const BurhanudinSignatureModal: React.FC<BurhanudinSignatureModalProps> =
   const fileRef = useRef<HTMLInputElement | null>(null);
 
   const currentPng = project.documents?.burhanudinSignaturePng;
+  const activeSurveyorName = project.vessel.surveyorName || 'ATTENDING SURVEYOR';
+  const stampUrl = `${import.meta.env.BASE_URL}assets/logo-optimus.png`;
 
   useEffect(() => {
     if (!open || mode !== 'draw') return;
@@ -92,7 +116,7 @@ export const BurhanudinSignatureModal: React.FC<BurhanudinSignatureModalProps> =
       showToast('Silakan tanda tangan di kanvas terlebih dahulu.', 'warning');
       return;
     }
-    const pngDataUrl = canvas.toDataURL('image/png');
+    const pngDataUrl = compressCanvasToPng(canvas);
     setBurhanudinSignaturePng(pngDataUrl);
     onClose();
   };
@@ -118,12 +142,20 @@ export const BurhanudinSignatureModal: React.FC<BurhanudinSignatureModalProps> =
 
     const reader = new FileReader();
     reader.onload = () => {
-      if (typeof reader.result === 'string' && reader.result.startsWith('data:image/png')) {
-        setBurhanudinSignaturePng(reader.result);
-        onClose();
-      } else {
+      if (typeof reader.result !== 'string' || !reader.result.startsWith('data:image/png')) {
         setUploadError('File yang dipilih bukan PNG yang valid.');
+        return;
       }
+      const img = new Image();
+      img.onload = () => {
+        const compressed = compressCanvasToPng(img);
+        setBurhanudinSignaturePng(compressed);
+        onClose();
+      };
+      img.onerror = () => {
+        setUploadError('Gagal memproses gambar PNG. Coba file PNG lain.');
+      };
+      img.src = reader.result;
     };
     reader.readAsDataURL(file);
     e.target.value = '';
@@ -141,13 +173,13 @@ export const BurhanudinSignatureModal: React.FC<BurhanudinSignatureModalProps> =
         <div className="flex items-center justify-between border-b border-slate-100 pb-3">
           <div>
             <div className="flex items-center gap-2">
-              <h3 className="text-sm font-bold text-slate-900">TTD Khusus M. BURHANUDIN</h3>
+              <h3 className="text-sm font-bold text-slate-900">TTD Digital Surveyor</h3>
               <StatusBadge tone={currentPng ? 'success' : 'neutral'}>
                 {currentPng ? 'PNG Terpasang' : 'Belum Ada'}
               </StatusBadge>
             </div>
             <p className="text-[11px] text-slate-500 mt-0.5">
-              Hanya muncul pada kolom tanda tangan bernama M. BURHANUDIN (format PNG transparan).
+              Aktif untuk <strong>{activeSurveyorName}</strong> (muncul pada kolom tanda tangan surveyor di semua dokumen A4).
             </p>
           </div>
           <button
@@ -189,13 +221,13 @@ export const BurhanudinSignatureModal: React.FC<BurhanudinSignatureModalProps> =
             <div className="flex items-center gap-3">
               <div className="relative w-32 h-14 bg-white border border-slate-200 rounded flex items-center justify-center px-2">
                 <img
-                  src="/assets/logo-optimus.png"
+                  src={stampUrl}
                   alt="Sample Stempel"
                   className="w-11 h-11 object-contain opacity-90 -translate-x-4 z-0"
                 />
                 <img
                   src={currentPng}
-                  alt="Preview TTD M. Burhanudin"
+                  alt={`Preview TTD ${activeSurveyorName}`}
                   className="absolute z-10 max-h-12 max-w-[96px] object-contain translate-x-2"
                 />
               </div>

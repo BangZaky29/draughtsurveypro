@@ -1,13 +1,31 @@
 import React, { useMemo, useState } from 'react';
-import { AlertTriangle, CheckCircle2, Database, Lock, Search, Ship, Table2, Unlock } from 'lucide-react';
+import {
+  AlertTriangle,
+  ArrowRight,
+  CheckCircle2,
+  ChevronDown,
+  ChevronUp,
+  Database,
+  Lock,
+  Search,
+  Ship,
+  Table2,
+  Unlock
+} from 'lucide-react';
 import { formatNum, getSuggestedDraftBracket } from '../core/calculations';
+import { handleOfficeScopeKeyDown } from '../core/navigation/officeKeyboardNav';
 import { VESSEL_PRESETS } from '../core/presets/demoVessels';
 import { useSurvey } from '../store/useSurveyStore';
 import { NumericInput } from '../components/common/NumericInput';
 import { SectionCard } from '../components/common/SectionCard';
 import { StatusBadge } from '../components/common/StatusBadge';
 
-type DraftRangeFilter = 'all' | '2_4' | '4_6' | '6_8' | '8_10';
+interface DraftBucket {
+  id: string;
+  label: string;
+  min: number;
+  max: number;
+}
 
 export const VesselSetupPage: React.FC = () => {
   const {
@@ -20,12 +38,15 @@ export const VesselSetupPage: React.FC = () => {
     orderedResults,
     applyVesselPresetOnly,
     loadDemoPreset,
+    setActiveTab,
     showToast
   } = useSurvey();
 
   const [showHydroPreview, setShowHydroPreview] = useState(true);
+  const [showPresets, setShowPresets] = useState<boolean>(() => project.vessel.lpp <= 0);
+  const [showExtendedParticulars, setShowExtendedParticulars] = useState(false);
   const [draftQuery, setDraftQuery] = useState('');
-  const [rangeFilter, setRangeFilter] = useState<DraftRangeFilter>('all');
+  const [rangeFilter, setRangeFilter] = useState<string>('all');
 
   const { vessel } = project;
   const computedLbm = Math.max(0, vessel.lpp - (vessel.distFp + vessel.distAp));
@@ -35,65 +56,112 @@ export const VesselSetupPage: React.FC = () => {
     [hydroAnomalies]
   );
 
+  // Dynamic 2-meter draft buckets covering any vessel size (barges <2m up to Capesize 20m+)
+  const draftBuckets = useMemo<DraftBucket[]>(() => {
+    if (hydroRows.length === 0) return [];
+    const minD = Math.floor(hydroRows[0].draft / 2) * 2;
+    const maxD = Math.ceil((hydroRows[hydroRows.length - 1].draft + 0.001) / 2) * 2;
+    const step = maxD - minD > 12 ? 4 : 2;
+    const buckets: DraftBucket[] = [];
+    for (let start = minD; start < maxD; start += step) {
+      const end = start + step;
+      buckets.push({
+        id: `${start}_${end}`,
+        label: `${start.toFixed(0)} – ${end.toFixed(0)} m`,
+        min: start,
+        max: end
+      });
+    }
+    return buckets;
+  }, [hydroRows]);
+
+  const activeBucket = draftBuckets.find((b) => b.id === rangeFilter);
+
   const filteredHydroRows = useMemo(() => {
     const q = draftQuery.trim().replace(',', '.');
     return hydroRows.filter((row) => {
-      if (rangeFilter === '2_4' && (row.draft < 2 || row.draft >= 4)) return false;
-      if (rangeFilter === '4_6' && (row.draft < 4 || row.draft >= 6)) return false;
-      if (rangeFilter === '6_8' && (row.draft < 6 || row.draft >= 8)) return false;
-      if (rangeFilter === '8_10' && row.draft < 8) return false;
+      if (activeBucket && (row.draft < activeBucket.min || row.draft >= activeBucket.max)) {
+        return false;
+      }
       if (q) {
         return row.draft.toFixed(2).includes(q) || String(row.draft).includes(q);
       }
       return true;
     });
-  }, [hydroRows, rangeFilter, draftQuery]);
+  }, [hydroRows, activeBucket, draftQuery]);
 
   return (
-    <div className="space-y-4">
-      {/* Quick Vessel Presets */}
-      <SectionCard
-        title="Preset Kapal & Data Demo"
-        subtitle="Pilih muat full demo (kapal + angka survei) atau profil & tabel kapal saja."
-        icon={<Database className="w-4 h-4" />}
-      >
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          {VESSEL_PRESETS.map((preset) => (
-            <div
-              key={preset.id}
-              className="p-3 rounded-xl border border-slate-200 bg-slate-50/50 space-y-2.5"
-            >
-              <div>
-                <div className="text-xs font-extrabold text-slate-900">{preset.name}</div>
-                <p className="text-[11px] text-slate-500 mt-0.5">{preset.subtitle}</p>
+    <div
+      className="space-y-4"
+      data-nav-scope="auto"
+      onKeyDown={handleOfficeScopeKeyDown}
+    >
+      {/* Collapsible Quick Vessel Presets Bar (keeps Vessel Particulars above the fold) */}
+      <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+        <button
+          type="button"
+          onClick={() => setShowPresets((v) => !v)}
+          className="w-full flex items-center justify-between gap-2 px-4 py-2.5 hover:bg-slate-50 transition text-left"
+        >
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="w-7 h-7 rounded-lg bg-slate-100 text-slate-700 flex items-center justify-center shrink-0">
+              <Database className="w-4 h-4" />
+            </div>
+            <div className="min-w-0">
+              <div className="text-xs font-extrabold text-slate-900">
+                Preset Kapal &amp; Data Demo ({VESSEL_PRESETS.length})
               </div>
-              <div className="flex flex-wrap gap-2">
-                <button
-                  type="button"
-                  onClick={() =>
-                    loadDemoPreset(preset.id as 'iris-triumph' | 'splendor-taichung')
-                  }
-                  className="px-2.5 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-[11px] font-bold transition"
-                >
-                  Muat Full Demo
-                </button>
-                <button
-                  type="button"
-                  onClick={() => applyVesselPresetOnly(preset.id)}
-                  className="px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 text-[11px] font-bold transition"
-                >
-                  Profil &amp; Tabel Saja
-                </button>
+              <div className="text-[11px] text-slate-500 leading-snug">
+                Klik untuk memuat profil kapal contoh atau full demo
               </div>
             </div>
-          ))}
-        </div>
-      </SectionCard>
+          </div>
+          {showPresets ? (
+            <ChevronUp className="w-4 h-4 text-slate-500 shrink-0" />
+          ) : (
+            <ChevronDown className="w-4 h-4 text-slate-500 shrink-0" />
+          )}
+        </button>
+
+        {showPresets && (
+          <div className="p-4 pt-3 border-t border-slate-100 grid grid-cols-1 sm:grid-cols-2 gap-3">
+            {VESSEL_PRESETS.map((preset) => (
+              <div
+                key={preset.id}
+                className="p-3 rounded-xl border border-slate-200 bg-slate-50/50 space-y-2.5"
+              >
+                <div>
+                  <div className="text-xs font-extrabold text-slate-900">{preset.name}</div>
+                  <p className="text-[11px] text-slate-500 mt-0.5">{preset.subtitle}</p>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      loadDemoPreset(preset.id as 'iris-triumph' | 'splendor-taichung')
+                    }
+                    className="px-2.5 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-[11px] font-bold transition"
+                  >
+                    Muat Full Demo
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => applyVesselPresetOnly(preset.id)}
+                    className="px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 text-[11px] font-bold transition"
+                  >
+                    Profil &amp; Tabel Saja
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
 
       {/* Dimensi Utama & Identitas */}
       <SectionCard
         title="Identitas & Dimensi Utama Kapal"
-        subtitle="Parameter perpendicular dan konvensi tabel hidrostatik."
+        subtitle="Parameter perpendicular & konvensi hidrostatik • Shift+Enter (↓) & Shift+Panah (↑↓←→) pindah kolom."
         icon={<Ship className="w-4 h-4" />}
         rightSlot={
           <StatusBadge tone={vessel.lpp > 0 ? 'success' : 'warning'} dot>
@@ -181,6 +249,122 @@ export const VesselSetupPage: React.FC = () => {
             </div>
           </div>
 
+          {/* Collapsible Extended Certificate & Surveyor Particulars */}
+          <div className="rounded-xl border border-slate-200 bg-slate-50/50 overflow-hidden">
+            <button
+              type="button"
+              onClick={() => setShowExtendedParticulars((v) => !v)}
+              className="w-full flex items-center justify-between px-3.5 py-2 text-xs font-bold text-slate-700 hover:bg-slate-100/70 transition"
+            >
+              <span>Detail Sertifikat &amp; Surveyor (Call Sign, Flag, GT, Owners, Master, Surveyor)</span>
+              {showExtendedParticulars ? (
+                <ChevronUp className="w-4 h-4 text-slate-500" />
+              ) : (
+                <ChevronDown className="w-4 h-4 text-slate-500" />
+              )}
+            </button>
+            {showExtendedParticulars && (
+              <div className="p-3.5 pt-2 border-t border-slate-200 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 bg-white">
+                <div>
+                  <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                    Attending Surveyor
+                  </label>
+                  <input
+                    type="text"
+                    value={vessel.surveyorName}
+                    onChange={(e) => updateVessel({ surveyorName: e.target.value })}
+                    placeholder="M. BURHANUDIN"
+                    className="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs font-bold uppercase focus:outline-none focus:border-blue-600"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                    Survey Company
+                  </label>
+                  <input
+                    type="text"
+                    value={vessel.surveyCompany}
+                    onChange={(e) => updateVessel({ surveyCompany: e.target.value })}
+                    placeholder="PT. OPTIMUS MARINE INDONESIA"
+                    className="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs font-semibold uppercase focus:outline-none focus:border-blue-600"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                    Port of Destination
+                  </label>
+                  <input
+                    type="text"
+                    value={vessel.destinationPort}
+                    onChange={(e) => updateVessel({ destinationPort: e.target.value })}
+                    placeholder="HIROHATA PORT - JAPAN"
+                    className="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs font-semibold focus:outline-none focus:border-blue-600"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                    Name of Master
+                  </label>
+                  <input
+                    type="text"
+                    value={vessel.masterName}
+                    onChange={(e) => updateVessel({ masterName: e.target.value })}
+                    placeholder="ALLAN C SEVILLES"
+                    className="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs font-semibold uppercase focus:outline-none focus:border-blue-600"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                    Call Sign
+                  </label>
+                  <input
+                    type="text"
+                    value={vessel.callSign}
+                    onChange={(e) => updateVessel({ callSign: e.target.value })}
+                    placeholder="DYTF"
+                    className="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs font-mono-num font-semibold uppercase focus:outline-none focus:border-blue-600"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                    Flag / Registry
+                  </label>
+                  <input
+                    type="text"
+                    value={vessel.flag}
+                    onChange={(e) => updateVessel({ flag: e.target.value })}
+                    placeholder="MANILA / PANAMA"
+                    className="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs font-semibold uppercase focus:outline-none focus:border-blue-600"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                    Gross Tonnage (GT)
+                  </label>
+                  <input
+                    type="text"
+                    value={vessel.grossTonnage}
+                    onChange={(e) => updateVessel({ grossTonnage: e.target.value })}
+                    placeholder="12,974 MT"
+                    className="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs font-mono-num font-semibold focus:outline-none focus:border-blue-600"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                    Owners
+                  </label>
+                  <input
+                    type="text"
+                    value={vessel.owners}
+                    onChange={(e) => updateVessel({ owners: e.target.value })}
+                    placeholder="AGLAIA SEA TRANSPORT INC."
+                    className="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs font-semibold focus:outline-none focus:border-blue-600"
+                  />
+                </div>
+              </div>
+            )}
+          </div>
+
           <div className="pt-3 border-t border-slate-100 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
             <NumericInput
               label="Light Ship"
@@ -233,6 +417,13 @@ export const VesselSetupPage: React.FC = () => {
               onChange={(v) => updateVessel({ dam: v === '' ? 0 : v })}
               hint="0 jika tepat di midship; (+) aft / (-) fwd"
             />
+            <NumericInput
+              label="Keel Thickness (K)"
+              unit="m"
+              value={vessel.keelThickness ?? 0}
+              onChange={(v) => updateVessel({ keelThickness: v === '' ? 0 : Math.max(0, v) })}
+              hint="0 jika Extreme Draft; isi tebal lunas (mis. 0.018) untuk Moulded Table"
+            />
             <div className="space-y-1">
               <label className="block text-[11px] font-semibold text-slate-600">
                 Konvensi LCF Tabel
@@ -244,8 +435,10 @@ export const VesselSetupPage: React.FC = () => {
                 }
                 className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-bold focus:outline-none focus:border-blue-600"
               >
-                <option value="aft_pos">(-) Forward / (+) Aft</option>
-                <option value="fwd_pos">(+) Forward / (-) Aft</option>
+                <option value="aft_pos">Midship: (-) Forward / (+) Aft</option>
+                <option value="fwd_pos">Midship: (+) Forward / (-) Aft</option>
+                <option value="from_ap">Dari AP (Aft Perpendicular)</option>
+                <option value="from_fp">Dari FP (Forward Perpendicular)</option>
               </select>
             </div>
             <div className="space-y-1">
@@ -437,15 +630,18 @@ export const VesselSetupPage: React.FC = () => {
             <div className="space-y-2 pt-2 border-t border-slate-100">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex flex-wrap items-center gap-1">
-                  {(
-                    [
-                      { id: 'all', label: `Semua (${hydroRows.length})` },
-                      { id: '2_4', label: '2.00 – 3.99 m' },
-                      { id: '4_6', label: '4.00 – 5.99 m' },
-                      { id: '6_8', label: '6.00 – 7.99 m' },
-                      { id: '8_10', label: '8.00 – 10.00+ m' }
-                    ] as const
-                  ).map((btn) => (
+                  <button
+                    type="button"
+                    onClick={() => setRangeFilter('all')}
+                    className={`px-2.5 py-1 rounded-md text-[11px] font-bold transition ${
+                      !activeBucket
+                        ? 'bg-slate-900 text-white'
+                        : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                    }`}
+                  >
+                    Semua ({hydroRows.length})
+                  </button>
+                  {draftBuckets.map((btn) => (
                     <button
                       key={btn.id}
                       type="button"
@@ -531,6 +727,18 @@ export const VesselSetupPage: React.FC = () => {
           )}
         </div>
       </SectionCard>
+
+      {/* Workflow Next Step CTA */}
+      <div className="flex justify-end pt-1">
+        <button
+          type="button"
+          onClick={() => setActiveTab('survey')}
+          className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold shadow-sm transition"
+        >
+          <span>Lanjut ke 2. Input Draft Survey</span>
+          <ArrowRight className="w-4 h-4" />
+        </button>
+      </div>
     </div>
   );
 };

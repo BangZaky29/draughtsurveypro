@@ -165,6 +165,52 @@ export function syncChiefOfficerAcrossDocuments(
   };
 }
 
+/**
+ * Propagates vessel-level Attending Surveyor name across all signed documents
+ * without altering the vessel representative (Chief Officer).
+ */
+export function syncSurveyorAcrossDocuments(
+  docs: DocumentTextOverrides,
+  surveyorName: string
+): DocumentTextOverrides {
+  return {
+    ...docs,
+    assignmentLetter: { ...docs.assignmentLetter, assigneeName: surveyorName },
+    timeLog: { ...docs.timeLog, surveyorName },
+    tankSounding: { ...docs.tankSounding, surveyorName },
+    certificate: { ...docs.certificate, surveyorName },
+    draftStatement: { ...docs.draftStatement, surveyorName },
+    discrepancy: { ...docs.discrepancy, surveyorName }
+  };
+}
+
+/**
+ * Synchronizes operation-dependent wording in Certificate and LOP Discrepancy
+ * when the user switches between Loading and Discharging.
+ */
+export function syncOperationAcrossDocuments(
+  docs: DocumentTextOverrides,
+  operation: SurveyOperation
+): DocumentTextOverrides {
+  const nextIntro =
+    operation === 'loading'
+      ? docs.certificate.introText.replace(/\bCargo Discharging\b/g, 'Cargo Loading')
+      : docs.certificate.introText.replace(/\bCargo Loading\b/g, 'Cargo Discharging');
+
+  const nextFigureType =
+    docs.discrepancy.figureType === 'SFAL' || docs.discrepancy.figureType === 'SFBD'
+      ? operation === 'loading'
+        ? 'SFAL'
+        : 'SFBD'
+      : docs.discrepancy.figureType;
+
+  return {
+    ...docs,
+    certificate: { ...docs.certificate, introText: nextIntro },
+    discrepancy: { ...docs.discrepancy, figureType: nextFigureType }
+  };
+}
+
 export const VESSEL_PRESETS: VesselPreset[] = [
   {
     id: 'iris-triumph',
@@ -192,6 +238,7 @@ export const VESSEL_PRESETS: VesselPreset[] = [
       distFp: 2.1,
       distAp: 6.2,
       dam: 0,
+      keelThickness: 0,
       lcfConvention: 'aft_pos',
       standardDensity: 1.025
     },
@@ -223,6 +270,7 @@ export const VESSEL_PRESETS: VesselPreset[] = [
       distFp: 2.1,
       distAp: 6.2,
       dam: 0,
+      keelThickness: 0,
       lcfConvention: 'aft_pos',
       standardDensity: 1.025
     },
@@ -422,6 +470,7 @@ export function createBlankProject(vesselName: string, keepFrom?: SurveyProject)
         distFp: 0,
         distAp: 0,
         dam: 0,
+        keelThickness: 0,
         lcfConvention: 'aft_pos' as const,
         standardDensity: 1.025
       };

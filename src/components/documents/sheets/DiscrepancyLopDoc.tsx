@@ -3,7 +3,7 @@ import { formatNum, formatSigned, toNumber } from '../../../core/calculations';
 import { createDefaultDocumentOverrides } from '../../../core/presets/demoVessels';
 import { useSurvey } from '../../../store/useSurveyStore';
 import { A4SheetWrapper } from '../shared/A4SheetWrapper';
-import { InlineText, InlineTextarea } from '../shared/InlineEditable';
+import { InlineNumber, InlineText, InlineTextarea } from '../shared/InlineEditable';
 import { LetterheadHeader } from '../shared/LetterheadHeader';
 import { SignatureBlock } from '../shared/SignatureBlock';
 
@@ -25,6 +25,18 @@ export const DiscrepancyLopDoc: React.FC = () => {
 
   const setLop = (patch: Partial<typeof lop>) => updateDocumentSection('discrepancy', patch);
 
+  const handleSwitchCompareTarget = (target: 'bl' | 'shore') => {
+    const patch: Partial<typeof lop> = { compareTarget: target };
+    const defaultBlPhrase = 'against the B/L quantity';
+    const defaultShorePhrase = 'against the Shore Scale quantity';
+    if (target === 'shore' && lop.introLine.includes(defaultBlPhrase)) {
+      patch.introLine = lop.introLine.replace(defaultBlPhrase, defaultShorePhrase);
+    } else if (target === 'bl' && lop.introLine.includes(defaultShorePhrase)) {
+      patch.introLine = lop.introLine.replace(defaultShorePhrase, defaultBlPhrase);
+    }
+    setLop(patch);
+  };
+
   const activeDisc = lop.compareTarget === 'shore' ? shoreDiscrepancy : blDiscrepancy;
   const activeRefLabel =
     lop.compareTarget === 'shore'
@@ -42,7 +54,7 @@ export const DiscrepancyLopDoc: React.FC = () => {
             <span className="font-bold text-slate-600">Pembanding:</span>
             <button
               type="button"
-              onClick={() => setLop({ compareTarget: 'bl' })}
+              onClick={() => handleSwitchCompareTarget('bl')}
               className={`px-2 py-0.5 rounded font-bold ${
                 lop.compareTarget === 'bl' ? 'bg-slate-900 text-white' : 'bg-white text-slate-700'
               }`}
@@ -51,7 +63,7 @@ export const DiscrepancyLopDoc: React.FC = () => {
             </button>
             <button
               type="button"
-              onClick={() => setLop({ compareTarget: 'shore' })}
+              onClick={() => handleSwitchCompareTarget('shore')}
               className={`px-2 py-0.5 rounded font-bold ${
                 lop.compareTarget === 'shore'
                   ? 'bg-slate-900 text-white'
@@ -214,25 +226,18 @@ export const DiscrepancyLopDoc: React.FC = () => {
                 {activeRefLabel}
               </td>
               <td className="border border-slate-700 px-2.5 py-1 text-right font-mono-num font-bold">
-                <input
-                  type="number"
-                  step="0.001"
-                  value={
-                    lop.compareTarget === 'shore'
-                      ? project.shoreScaleQty
-                      : project.targetQty
-                  }
-                  onChange={(e) => {
-                    const val = e.target.value === '' ? '' : Number.parseFloat(e.target.value);
-                    if (val !== '' && !Number.isFinite(val)) return;
+                <InlineNumber
+                  value={lop.compareTarget === 'shore' ? project.shoreScaleQty : project.targetQty}
+                  decimals={dec}
+                  emptyPrintText="-"
+                  onChange={(val) => {
                     if (lop.compareTarget === 'shore') {
                       updateProjectMeta({ shoreScaleQty: val });
                     } else {
                       updateProjectMeta({ targetQty: val });
                     }
                   }}
-                  placeholder="0.000"
-                  className="w-36 text-right bg-transparent focus:bg-blue-50/40 focus:outline-none font-mono-num font-bold"
+                  className="w-36 font-bold"
                 />
               </td>
               <td className="border border-slate-700 px-2 py-1 w-14 text-center font-bold">MT</td>
@@ -277,7 +282,10 @@ export const DiscrepancyLopDoc: React.FC = () => {
             <strong>Note :</strong> SFAL = Ship Figure / Quantity After Loading • SFBD = Ship Figure /
             Quantity Before Discharging • Outturn = Shore Receive / Final Draft Survey
           </div>
-          <div className="italic">*) Choose the appropriate one (klik baris opsi di atas untuk toggle)</div>
+          <div className="italic">
+            *) Choose the appropriate one{' '}
+            <span className="no-print text-blue-700">(klik baris opsi di atas untuk toggle)</span>
+          </div>
         </div>
 
         {/* Closing & Disclaimer */}

@@ -6,7 +6,41 @@ import type {
 } from '../../types/survey';
 import { roundValue } from './rounding';
 
+/**
+ * Compute Ship's Constant from the empty-ship net displacement (Net Displ - Light Ship).
+ */
 export function computeConstant(
+  emptyStageNetDispl: number,
+  lightShip: number,
+  mode: RoundingMode,
+  decimals: RoundingDecimals
+): number {
+  const rMode = mode === 'statement' ? 'round' : mode;
+  return roundValue(emptyStageNetDispl - lightShip, rMode, decimals);
+}
+
+/**
+ * Operation-aware Ship's Constant:
+ * - Loading: vessel is empty at Initial -> Initial Net Displ - Light Ship.
+ * - Discharging: vessel is empty at Final -> Final Net Displ - Light Ship.
+ */
+export function computeSurveyConstant(
+  initialNetDispl: number,
+  finalNetDispl: number,
+  lightShip: number,
+  operation: SurveyOperation,
+  mode: RoundingMode,
+  decimals: RoundingDecimals
+): number {
+  const emptyNet = operation === 'discharging' ? finalNetDispl : initialNetDispl;
+  return computeConstant(emptyNet, lightShip, mode, decimals);
+}
+
+/**
+ * For Discharging Initial stage: Net Initial - Light Ship represents Cargo On Board + Constant
+ * ("Cargo Going to be Discharged + Constant").
+ */
+export function computeDischargingCargoPlusConstant(
   initialNetDispl: number,
   lightShip: number,
   mode: RoundingMode,

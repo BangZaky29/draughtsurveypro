@@ -2,7 +2,8 @@ import React, { createContext, useCallback, useContext, useEffect, useMemo, useS
 import {
   calculateStageResult,
   computeCargoQuantity,
-  computeConstant,
+  computeDischargingCargoPlusConstant,
+  computeSurveyConstant,
   detectHydroAnomalies,
   evaluateDiscrepancy,
   parseHydroTable,
@@ -17,14 +18,21 @@ import {
   createSplendorDemoProject,
   mergeDocumentOverrides,
   syncChiefOfficerAcrossDocuments,
+  syncOperationAcrossDocuments,
+  syncSurveyorAcrossDocuments,
   VESSEL_PRESETS
 } from '../core/presets/demoVessels';
 import { DEFAULT_HYDRO_TEXT } from '../core/presets/defaultHydroData';
+import {
+  sanitizeSignatureDataUrl,
+  validateAndSanitizeProjectJson
+} from '../core/validation/projectValidator';
 import type {
   DiscrepancyResult,
   DocumentTextOverrides,
   HydroAnomaly,
   HydroRow,
+  HydroRowUpsert,
   StageInput,
   StageResult,
   SurveyHistoryItem,
@@ -58,6 +66,7 @@ interface SurveyContextValue {
   initialResult: StageResult | null;
   finalResult: StageResult | null;
   constant: number;
+  initialCargoPlusConstant: number;
   cargo: number;
   blDiscrepancy: DiscrepancyResult;
   shoreDiscrepancy: DiscrepancyResult;
@@ -74,7 +83,7 @@ interface SurveyContextValue {
   ) => void;
   updateVessel: (patch: Partial<VesselParticulars>) => void;
   setHydroRaw: (raw: string) => void;
-  upsertHydroRows: (rows: HydroRow[]) => void;
+  upsertHydroRows: (rows: HydroRowUpsert[]) => void;
   updateStage: (stageId: string, patch: Partial<StageInput>) => void;
   syncPortToStarboard: (stageId: string, section: 'fwd' | 'mid' | 'aft' | 'all') => void;
   copyDeductiblesFromInitial: (targetStageId: string) => void;
@@ -108,10 +117,25 @@ const SurveyContext = createContext<SurveyContextValue | null>(null);
 
 function loadSavedBurhanSignature(): string | undefined {
   try {
-    return localStorage.getItem(STORAGE_SIGNATURE_KEY) || undefined;
+    return sanitizeSignatureDataUrl(localStorage.getItem(STORAGE_SIGNATURE_KEY));
   } catch {
     return undefined;
   }
+}
+
+/**
+ * Strip base64 signature PNG from persisted project/history snapshots so
+ * localStorage only stores the signature once in STORAGE_SIGNATURE_KEY.
+ */
+function stripSignatureForStorage(proj: SurveyProject): SurveyProject {
+  if (!proj.documents?.burhanudinSignaturePng) return proj;
+  return {
+    ...proj,
+    documents: {
+      ...proj.documents,
+      burhanudinSignaturePng: undefined
+    }
+  };
 }
 
 function normalizeProject(proj: SurveyProject): SurveyProject {
@@ -136,6 +160,7 @@ function normalizeProject(proj: SurveyProject): SurveyProject {
     ...proj,
     vessel: {
       ...proj.vessel,
+      keelThickness: proj.vessel.keelThickness ?? 0,
       chiefOfficerName: resolvedChiefOfficer
     },
     hydroRaw: upgradedHydro,
@@ -175,10 +200,9 @@ export const SurveyProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   const [project, setProject] = useState<SurveyProject>(loadInitialProject);
   const [history, setHistory] = useState<SurveyHistoryItem[]>(loadHistory);
   const [activeTab, setActiveTab] = useState<NavTab>('survey');
-  const [activeStageId, setActiveStageId] = useState<string>(() => {
-    const init = loadInitialProject();
-    return init.stages[0]?.id ?? 'stage_initial';
-  });
+  const [activeStageId, setActiveStageId] = useState<string>(
+    () => project.stages[0]?.id ?? 'stage_initial'
+  );
   const [toastState, setToastState] = useState<ToastMessage | null>(null);
 
   const showToast = useCallback((text: string, tone: ToastMessage['tone'] = 'info') => {
@@ -193,19 +217,23 @@ export const SurveyProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
   useEffect(() => {
     try {
-      localStorage.setItem(STORAGE_PROJECT_KEY, JSON.stringify(project));
+      localStorage.setItem(STORAGE_PROJECT_KEY, JSON.stringify(stripSignatureForStorage(project)));
     } catch {
-      // storage quota fallback
+      showToast('Penyimpanan lokal browser penuh. Ekspor JSON backup atau hapus riwayat lama.', 'warning');
     }
-  }, [project]);
+  }, [project, showToast]);
 
   useEffect(() => {
     try {
-      localStorage.setItem(STORAGE_HISTORY_KEY, JSON.stringify(history));
+      const compactHistory = history.map((item) => ({
+        ...item,
+        project: stripSignatureForStorage(item.project)
+      }));
+      localStorage.setItem(STORAGE_HISTORY_KEY, JSON.stringify(compactHistory));
     } catch {
-      // ignore
+      showToast('Gagal menyimpan riwayat: penyimpanan lokal penuh.', 'warning');
     }
-  }, [history]);
+  }, [history, showToast]);
 
   const hydroRows = useMemo(() => parseHydroTable(project.hydroRaw), [project.hydroRaw]);
   const hydroAnomalies = useMemo(() => detectHydroAnomalies(hydroRows), [hydroRows]);
@@ -231,7 +259,26 @@ export const SurveyProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
   const constant = useMemo(() => {
     if (!initialResult) return 0;
-    return computeConstant(
+    return computeSurveyConstant(
+      initialResult.netDispl,
+      finalResult?.netDispl ?? 0,
+      toNumber(project.vessel.lightShip),
+      project.operation,
+      project.roundingMode,
+      project.roundDecimals
+    );
+  }, [
+    initialResult,
+    finalResult,
+    project.vessel.lightShip,
+    project.operation,
+    project.roundingMode,
+    project.roundDecimals
+  ]);
+
+  const initialCargoPlusConstant = useMemo(() => {
+    if (!initialResult) return 0;
+    return computeDischargingCargoPlusConstant(
       initialResult.netDispl,
       toNumber(project.vessel.lightShip),
       project.roundingMode,
@@ -283,7 +330,25 @@ export const SurveyProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         >
       >
     ) => {
-      setProject((prev) => ({ ...prev, ...patch, updatedAt: new Date().toISOString() }));
+      setProject((prev) => {
+        let nextDocuments = prev.documents;
+        if (patch.operation && patch.operation !== prev.operation) {
+          const currentDocs = mergeDocumentOverrides(
+            prev.documents,
+            prev.operation,
+            prev.vessel.reportNumber,
+            prev.vessel.surveyorName,
+            prev.vessel.chiefOfficerName
+          );
+          nextDocuments = syncOperationAcrossDocuments(currentDocs, patch.operation);
+        }
+        return {
+          ...prev,
+          ...patch,
+          documents: nextDocuments,
+          updatedAt: new Date().toISOString()
+        };
+      });
     },
     []
   );
@@ -293,15 +358,40 @@ export const SurveyProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       const nextVessel = { ...prev.vessel, ...patch };
       let nextDocuments = prev.documents;
 
-      if (patch.chiefOfficerName !== undefined) {
-        const currentDocs = mergeDocumentOverrides(
+      const needsDocSync =
+        patch.chiefOfficerName !== undefined ||
+        patch.surveyorName !== undefined ||
+        patch.reportNumber !== undefined;
+
+      if (needsDocSync) {
+        let currentDocs = mergeDocumentOverrides(
           prev.documents,
           prev.operation,
           nextVessel.reportNumber,
           nextVessel.surveyorName,
-          patch.chiefOfficerName
+          nextVessel.chiefOfficerName
         );
-        nextDocuments = syncChiefOfficerAcrossDocuments(currentDocs, patch.chiefOfficerName);
+        if (patch.chiefOfficerName !== undefined) {
+          currentDocs = syncChiefOfficerAcrossDocuments(currentDocs, patch.chiefOfficerName);
+        }
+        if (patch.surveyorName !== undefined) {
+          currentDocs = syncSurveyorAcrossDocuments(currentDocs, patch.surveyorName);
+        }
+        if (patch.reportNumber !== undefined) {
+          const prevAutoLetterNo = prev.vessel.reportNumber
+            ? `ST/${prev.vessel.reportNumber}`
+            : 'ST/OMI/DS/001';
+          if (currentDocs.assignmentLetter.letterNo === prevAutoLetterNo) {
+            currentDocs = {
+              ...currentDocs,
+              assignmentLetter: {
+                ...currentDocs.assignmentLetter,
+                letterNo: patch.reportNumber ? `ST/${patch.reportNumber}` : 'ST/OMI/DS/001'
+              }
+            };
+          }
+        }
+        nextDocuments = currentDocs;
       }
 
       return {
@@ -318,7 +408,7 @@ export const SurveyProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   }, []);
 
   const upsertHydroRows = useCallback(
-    (rows: HydroRow[]) => {
+    (rows: HydroRowUpsert[]) => {
       setProject((prev) => ({
         ...prev,
         hydroRaw: upsertHydroRowsInText(prev.hydroRaw, rows),
@@ -420,13 +510,15 @@ export const SurveyProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
   const removeStage = useCallback(
     (stageId: string) => {
+      let fallbackStageId = 'stage_initial';
       setProject((prev) => {
         const target = prev.stages.find((s) => s.id === stageId);
         if (!target || target.kind !== 'intermediate') return prev;
         const filtered = prev.stages.filter((s) => s.id !== stageId);
+        fallbackStageId = filtered[0]?.id ?? 'stage_initial';
         return { ...prev, stages: filtered, updatedAt: new Date().toISOString() };
       });
-      setActiveStageId('stage_initial');
+      setActiveStageId(fallbackStageId);
       showToast('Stage Intermediate dihapus.', 'info');
     },
     [showToast]
@@ -481,7 +573,7 @@ export const SurveyProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         finalNet: finalResult?.netDispl ?? 0,
         constant,
         cargo,
-        project: JSON.parse(JSON.stringify(project)) as SurveyProject
+        project: stripSignatureForStorage(JSON.parse(JSON.stringify(project)) as SurveyProject)
       };
       setHistory((prev) => [entry, ...prev].slice(0, 50));
       if (notify) showToast(`Data "${vName}" tersimpan ke History.`, 'success');
@@ -573,22 +665,17 @@ export const SurveyProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
   const importProjectJson = useCallback(
     (jsonText: string): boolean => {
-      try {
-        const parsed = JSON.parse(jsonText) as SurveyProject;
-        if (!parsed || !parsed.vessel || !Array.isArray(parsed.stages) || parsed.stages.length === 0) {
-          showToast('Format file JSON tidak valid.', 'danger');
-          return false;
-        }
-        const normalized = normalizeProject(parsed);
-        setProject(normalized);
-        setActiveStageId(normalized.stages[0].id);
-        setActiveTab('survey');
-        showToast(`Berhasil impor data "${normalized.vessel.vesselName || 'Vessel'}".`, 'success');
-        return true;
-      } catch {
-        showToast('Gagal membaca file JSON.', 'danger');
+      const validated = validateAndSanitizeProjectJson(jsonText);
+      if (!validated.ok) {
+        showToast(validated.error, 'danger');
         return false;
       }
+      const normalized = normalizeProject(validated.project);
+      setProject(normalized);
+      setActiveStageId(normalized.stages[0].id);
+      setActiveTab('survey');
+      showToast(`Berhasil impor data "${normalized.vessel.vesselName || 'Vessel'}".`, 'success');
+      return true;
     },
     [showToast]
   );
@@ -638,14 +725,15 @@ export const SurveyProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
   const setBurhanudinSignaturePng = useCallback(
     (pngDataUrl: string | undefined) => {
+      const safePng = pngDataUrl ? sanitizeSignatureDataUrl(pngDataUrl) : undefined;
       try {
-        if (pngDataUrl) {
-          localStorage.setItem(STORAGE_SIGNATURE_KEY, pngDataUrl);
+        if (safePng) {
+          localStorage.setItem(STORAGE_SIGNATURE_KEY, safePng);
         } else {
           localStorage.removeItem(STORAGE_SIGNATURE_KEY);
         }
       } catch {
-        // ignore storage quota errors
+        showToast('Gagal menyimpan TTD ke browser (storage penuh).', 'warning');
       }
       setProject((prev) => {
         const currentDocs = mergeDocumentOverrides(
@@ -657,15 +745,15 @@ export const SurveyProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         );
         return {
           ...prev,
-          documents: { ...currentDocs, burhanudinSignaturePng: pngDataUrl },
+          documents: { ...currentDocs, burhanudinSignaturePng: safePng },
           updatedAt: new Date().toISOString()
         };
       });
       showToast(
-        pngDataUrl
-          ? 'Tanda tangan PNG M. BURHANUDIN tersimpan.'
-          : 'Tanda tangan M. BURHANUDIN dihapus.',
-        pngDataUrl ? 'success' : 'info'
+        safePng
+          ? 'Tanda tangan digital PNG surveyor tersimpan.'
+          : 'Tanda tangan digital surveyor dihapus.',
+        safePng ? 'success' : 'info'
       );
     },
     [showToast]
@@ -714,6 +802,7 @@ export const SurveyProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     initialResult,
     finalResult,
     constant,
+    initialCargoPlusConstant,
     cargo,
     blDiscrepancy,
     shoreDiscrepancy,
