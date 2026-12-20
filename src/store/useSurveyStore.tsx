@@ -6,7 +6,10 @@ import {
   computeSurveyConstant,
   detectHydroAnomalies,
   evaluateDiscrepancy,
+  hasTankSummaryMismatch,
   parseHydroTable,
+  syncSummaryLiquidsFromTanks,
+  syncTanksFromSummaryLiquids,
   toNumber,
   upsertHydroRowsInText
 } from '../core/calculations';
@@ -156,8 +159,27 @@ function normalizeProject(proj: SurveyProject): SurveyProject {
   const upgradedHydro = proj.hydroRaw?.trim().startsWith('2.00 3509.16 18.69 123.06 -2.83')
     ? DEFAULT_HYDRO_TEXT
     : proj.hydroRaw;
+  const syncedStages = Array.isArray(proj.stages)
+    ? proj.stages.map((st) => {
+        if (st.deductibleMode === 'summary' && hasTankSummaryMismatch(st)) {
+          return {
+            ...st,
+            tanks: syncTanksFromSummaryLiquids(st.tanks, st.summaryLiquids)
+          };
+        }
+        if (st.deductibleMode === 'detailed') {
+          return {
+            ...st,
+            summaryLiquids: syncSummaryLiquidsFromTanks(st.tanks)
+          };
+        }
+        return st;
+      })
+    : proj.stages;
+
   return {
     ...proj,
+    stages: syncedStages,
     vessel: {
       ...proj.vessel,
       keelThickness: proj.vessel.keelThickness ?? 0,
@@ -422,7 +444,23 @@ export const SurveyProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   const updateStage = useCallback((stageId: string, patch: Partial<StageInput>) => {
     setProject((prev) => ({
       ...prev,
-      stages: prev.stages.map((st) => (st.id === stageId ? { ...st, ...patch } : st)),
+      stages: prev.stages.map((st) => {
+        if (st.id !== stageId) return st;
+        const nextStage: StageInput = { ...st, ...patch };
+
+        // Automatic 2-way synchronization between Tab 2 (Ringkas Total) <-> Tab 3 (Tank Sounding) <-> Tab 4 (Docs)
+        if (patch.tanks && !patch.summaryLiquids) {
+          nextStage.summaryLiquids = syncSummaryLiquidsFromTanks(patch.tanks);
+        } else if (patch.summaryLiquids && !patch.tanks) {
+          nextStage.tanks = syncTanksFromSummaryLiquids(st.tanks, patch.summaryLiquids);
+        } else if (patch.deductibleMode === 'summary' && hasTankSummaryMismatch(nextStage)) {
+          nextStage.tanks = syncTanksFromSummaryLiquids(nextStage.tanks, nextStage.summaryLiquids);
+        } else if (patch.deductibleMode === 'detailed') {
+          nextStage.summaryLiquids = syncSummaryLiquidsFromTanks(nextStage.tanks);
+        }
+
+        return nextStage;
+      }),
       updatedAt: new Date().toISOString()
     }));
   }, []);

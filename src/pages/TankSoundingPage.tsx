@@ -2,7 +2,6 @@ import React, { useEffect, useMemo, useState } from 'react';
 import {
   ArrowLeft,
   ArrowRight,
-  CheckCircle2,
   Droplets,
   Plus,
   Search,
@@ -91,7 +90,7 @@ const CATEGORY_LABELS: Record<TankCategory, string> = {
 type TankFilterMode = 'all' | 'filled' | 'ballast' | 'fw' | 'bunker';
 
 export const TankSoundingPage: React.FC = () => {
-  const { project, activeStageId, setActiveStageId, setActiveTab, updateStage, showToast } =
+  const { project, activeStageId, setActiveStageId, setActiveTab, updateStage } =
     useSurvey();
   const stage = project.stages.find((s) => s.id === activeStageId) ?? project.stages[0];
 
@@ -134,7 +133,7 @@ export const TankSoundingPage: React.FC = () => {
 
   const updateTankRow = (tankId: string, patch: Partial<TankEntry>) => {
     const nextTanks = stage.tanks.map((t) => (t.id === tankId ? { ...t, ...patch } : t));
-    updateStage(stage.id, { tanks: nextTanks });
+    updateStage(stage.id, { deductibleMode: 'detailed', tanks: nextTanks });
   };
 
   const addTankRow = () => {
@@ -148,31 +147,14 @@ export const TankSoundingPage: React.FC = () => {
       volume: 0,
       density: 1.025
     };
-    updateStage(stage.id, { tanks: [...stage.tanks, newRow] });
+    updateStage(stage.id, { deductibleMode: 'detailed', tanks: [...stage.tanks, newRow] });
   };
 
   const removeTankRow = (tankId: string) => {
-    updateStage(stage.id, { tanks: stage.tanks.filter((t) => t.id !== tankId) });
-  };
-
-  const activateDetailedMode = () => {
-    updateStage(stage.id, { deductibleMode: 'detailed' });
-    showToast(`Mode Tank Sounding aktif untuk ${stage.label}.`, 'success');
-  };
-
-  const applyToSummaryMode = () => {
     updateStage(stage.id, {
-      deductibleMode: 'summary',
-      summaryLiquids: {
-        bw: Number(categoryTotals.bw.toFixed(3)),
-        fw: Number(categoryTotals.fw.toFixed(3)),
-        fo: Number(categoryTotals.fo.toFixed(3)),
-        do: Number(categoryTotals.do.toFixed(3)),
-        lo: Number(categoryTotals.lo.toFixed(3)),
-        others: Number(categoryTotals.others.toFixed(3))
-      }
+      deductibleMode: 'detailed',
+      tanks: stage.tanks.filter((t) => t.id !== tankId)
     });
-    showToast(`Total tangki (${formatNum(grandTotal, 3)} MT) disalin ke Summary.`, 'success');
   };
 
   return (
@@ -197,27 +179,9 @@ export const TankSoundingPage: React.FC = () => {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <StatusBadge tone={stage.deductibleMode === 'detailed' ? 'success' : 'neutral'} dot>
-            {stage.deductibleMode === 'detailed' ? 'Terhubung Otomatis' : 'Mode Summary Aktif'}
+          <StatusBadge tone="success" dot>
+            Sinkron Otomatis 2 Arah (Ringkas ↔ Tangki ↔ Dokumen)
           </StatusBadge>
-          {stage.deductibleMode !== 'detailed' ? (
-            <button
-              type="button"
-              onClick={activateDetailedMode}
-              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold transition"
-            >
-              <CheckCircle2 className="w-3.5 h-3.5" />
-              <span>Gunakan Hitungan Tangki Ini</span>
-            </button>
-          ) : (
-            <button
-              type="button"
-              onClick={applyToSummaryMode}
-              className="px-3 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold transition"
-            >
-              Salin ke Summary &amp; Mode Ringkas
-            </button>
-          )}
         </div>
       </div>
 

@@ -454,8 +454,8 @@ export const SurveyStagePage: React.FC = () => {
             title="Density Air & Deductibles (Ballast / Consumables)"
             subtitle={
               stage.deductibleMode === 'detailed'
-                ? 'Deductibles dihitung otomatis dari rincian Tank Sounding.'
-                : 'Input cepat total MT atau beralih ke rincian Tank Sounding.'
+                ? 'Sinkron otomatis 2 arah dengan Tab 3 (Tank Sounding) & Dokumen.'
+                : 'Input cepat total MT — sinkron otomatis ke Tab 3 (Tank Sounding) & Dokumen.'
             }
             icon={<Droplets className="w-4 h-4" />}
             rightSlot={
@@ -516,49 +516,27 @@ export const SurveyStagePage: React.FC = () => {
                 </div>
               </div>
 
-              {/* Deductibles Mode Bar */}
+              {/* Deductibles Live 2-Way Sync Bar */}
               <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-100">
-                <div className="flex items-center gap-2">
-                  <span className="text-xs font-semibold text-slate-600">Sumber Deductibles:</span>
-                  <div className="inline-flex rounded-lg bg-slate-100 p-0.5 text-[11px] font-bold">
-                    <button
-                      type="button"
-                      onClick={() => updateStage(stage.id, { deductibleMode: 'summary' })}
-                      className={`px-2.5 py-1 rounded-md transition ${
-                        stage.deductibleMode === 'summary'
-                          ? 'bg-white text-slate-900 shadow-sm'
-                          : 'text-slate-500'
-                      }`}
-                    >
-                      Ringkas (Total)
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => updateStage(stage.id, { deductibleMode: 'detailed' })}
-                      className={`px-2.5 py-1 rounded-md transition ${
-                        stage.deductibleMode === 'detailed'
-                          ? 'bg-white text-slate-900 shadow-sm'
-                          : 'text-slate-500'
-                      }`}
-                    >
-                      Tank Sounding
-                    </button>
-                  </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-xs font-semibold text-slate-600">Ringkas (Total):</span>
+                  <StatusBadge tone="success" dot>
+                    Sinkron Otomatis ↔ Tab 3 Tangki &amp; Dokumen
+                  </StatusBadge>
                 </div>
                 <StatusBadge tone="neutral">
                   Total: {formatNum(result?.totalLiquids ?? 0, project.roundDecimals)} MT
                 </StatusBadge>
               </div>
 
-              {/* 6 Pure Deductibles Grid */}
+              {/* 6 Pure Deductibles Grid (Always editable — changes auto-sync 2-way with Tank Sounding) */}
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
                 <NumericInput
                   label="Ballast Water (BW)"
                   unit="MT"
-                  disabled={stage.deductibleMode === 'detailed'}
                   value={
                     stage.deductibleMode === 'detailed'
-                      ? Number((result?.liquids.bw ?? 0).toFixed(3))
+                      ? Number((result?.liquids.bw ?? 0).toFixed(3)) || ''
                       : stage.summaryLiquids.bw || ''
                   }
                   onChange={(v) => updateLiquid('bw', v)}
@@ -566,10 +544,9 @@ export const SurveyStagePage: React.FC = () => {
                 <NumericInput
                   label="Fresh Water (FW)"
                   unit="MT"
-                  disabled={stage.deductibleMode === 'detailed'}
                   value={
                     stage.deductibleMode === 'detailed'
-                      ? Number((result?.liquids.fw ?? 0).toFixed(3))
+                      ? Number((result?.liquids.fw ?? 0).toFixed(3)) || ''
                       : stage.summaryLiquids.fw || ''
                   }
                   onChange={(v) => updateLiquid('fw', v)}
@@ -577,10 +554,9 @@ export const SurveyStagePage: React.FC = () => {
                 <NumericInput
                   label="Fuel Oil (FO/HFO)"
                   unit="MT"
-                  disabled={stage.deductibleMode === 'detailed'}
                   value={
                     stage.deductibleMode === 'detailed'
-                      ? Number((result?.liquids.fo ?? 0).toFixed(3))
+                      ? Number((result?.liquids.fo ?? 0).toFixed(3)) || ''
                       : stage.summaryLiquids.fo || ''
                   }
                   onChange={(v) => updateLiquid('fo', v)}
@@ -588,10 +564,9 @@ export const SurveyStagePage: React.FC = () => {
                 <NumericInput
                   label="Diesel Oil (DO/MDO)"
                   unit="MT"
-                  disabled={stage.deductibleMode === 'detailed'}
                   value={
                     stage.deductibleMode === 'detailed'
-                      ? Number((result?.liquids.do ?? 0).toFixed(3))
+                      ? Number((result?.liquids.do ?? 0).toFixed(3)) || ''
                       : stage.summaryLiquids.do || ''
                   }
                   onChange={(v) => updateLiquid('do', v)}
@@ -599,10 +574,9 @@ export const SurveyStagePage: React.FC = () => {
                 <NumericInput
                   label="Lubricant Oil (LO)"
                   unit="MT"
-                  disabled={stage.deductibleMode === 'detailed'}
                   value={
                     stage.deductibleMode === 'detailed'
-                      ? Number((result?.liquids.lo ?? 0).toFixed(3))
+                      ? Number((result?.liquids.lo ?? 0).toFixed(3)) || ''
                       : stage.summaryLiquids.lo || ''
                   }
                   onChange={(v) => updateLiquid('lo', v)}
@@ -610,10 +584,9 @@ export const SurveyStagePage: React.FC = () => {
                 <NumericInput
                   label="Others / Sludge"
                   unit="MT"
-                  disabled={stage.deductibleMode === 'detailed'}
                   value={
                     stage.deductibleMode === 'detailed'
-                      ? Number((result?.liquids.others ?? 0).toFixed(3))
+                      ? Number((result?.liquids.others ?? 0).toFixed(3)) || ''
                       : stage.summaryLiquids.others || ''
                   }
                   onChange={(v) => updateLiquid('others', v)}
